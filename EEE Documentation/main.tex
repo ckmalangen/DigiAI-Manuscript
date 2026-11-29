@@ -1015,7 +1015,7 @@ To validate the feasibility of the proposed architectures and verify end-to-end 
 
 \section{Model Quantization and RTL Functional Verification}
 \label{section:sec05_01}
-The MNIST CNN benchmark described in Section~\ref{sec:networkdetails} was trained in Keras and calibrated to INT8 weights and activations and INT32 biases. Across the 10,000-image MNIST test set, the floating-point model achieved 98.65% classification accuracy, while the quantized integer reference model achieved 98.62%, representing a small 0.03% accuracy drop.
+The MNIST CNN benchmark described in Section~\ref{section:networkdetails} was trained in Keras and calibrated to INT8 weights and activations and INT32 biases. Across the 10,000-image MNIST test set, the floating-point model achieved 98.65\% classification accuracy, while the quantized integer reference model achieved 98.62\%, representing a small 0.03\% accuracy drop.
 
 In RTL simulation, both the NHWC and NCHW accelerator implementations were evaluated across 20 selected test images against the Python golden reference. Both designs achieved bit-exact accuracy across all intermediate and final layer outputs and correctly classified 20 out of 20 test samples as seen in figure~\ref{fig:classification}, confirming the functional accuracy of the layer-chaining controller, implicit im2col address generation, and quantization-ReLU datapath.
 
@@ -1149,14 +1149,14 @@ Across the entire network, shown in figure~\ref{fig:cyclecount}, NCHW achieves 3
 \begin{figure} [H]
     \centering
     \includegraphics[scale=0.6]{figures/results/cyclecount.png}
-    \caption{RTL simulation classification and correctness check across 20 MNIST test images}
+    \caption{MNIST CNN execution cycles by layer}
     \label{fig:cyclecount}
 \end{figure}
 
 \section{Latency, Estimated Power, and Estimated Energy}
 \label{section:sec05_04}
 
-To assess post-synthesis end-to-end execution efficiency, latency, estimated power, and total inference energy were evaluated at both the 20 MHz common baseline clock and each architecture's respective estimated $F_{\max}$. Specifically, latency is computed from the start-to-done RTL cycle count and clock period, power is estimated in Vivado using Switching Activity Interchange Format (SAIF) capture from post-synthesis timing simulation, and total energy is calculated as the product of estimated power and latency. 
+To assess post-synthesis end-to-end execution efficiency, latency, estimated power, and total inference energy were evaluated at both the 20 MHz common baseline clock and each architecture's respective estimated $F_{\max}$. Specifically, latency is computed from the start-to-done RTL cycle count and clock period, power is estimated in Vivado using Switching Activity Interchange Format (SAIF) capture from post-synthesis functional simulation, and total energy is calculated as the product of estimated power and latency.
 
 As shown in table~\ref{tab:latency_mnist}, NCHW achieves a 27.31\% lesser latency ($1.38\times$ speedup) at the common 20 MHz clock, reflecting its lower whole-model cycle count. When evaluated at each respective estimated $F_{\max}$, NCHW maintains a 4.48\% advantage ($1.05\times$ speedup) against NHWC.
 
