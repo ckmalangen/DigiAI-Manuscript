@@ -1232,11 +1232,20 @@ The preliminary evaluation confirms the functional correctness and hardware feas
 
 \section{Gantt Chart }
 
-A Gantt Chart detailing the different steps to complete your project. Try to cram as much detail into this chart as possible and also show a clear division of tasks if you will work on a project as a group.
+The project is organized into main tasks and corresponding subtasks, with each member assigned to specific aspects of the accelerator design, implementation, and evaluation. The project is planned to span 16 weeks, with the halfway milestone scheduled at the end of Week 8. The first phase focuses on developing and integrating the NCHW and NHWC accelerator architectures on the Nexys Video FPGA, while the succeeding phases cover experimental test sweeps, CNN model benchmarking, and comparative performance analysis. A buffer week is allocated at Week 8 and 16 to accommodate unforeseen delays and provide additional time to complete, refine, or improve any remaining project deliverables.
+
+\begin{figure} [H]
+    \centering
+    \includegraphics[scale=0.7]{figures/Gantt_Chart.png}
+    \caption{Gantt Chart}
+    \label{fig:ganttchart}
+\end{figure}
 
 \section{Halfway-point Deliverables}
 
-Define the expected output upon halfway of the semester, i.e., at the end of 8 weeks. This will aid your examiner and adviser on determining if you should still continue your 198 or fail you pre-emptively.
+By the end of the halfway-point or Week 8, both the NCHW and NHWC CNN accelerator architectures are expected to be successfully implemented, integrated, and functionally verified on the Nexys Video board equipped with the Artix-7 XC7A200T FPGA. Both implementations should produce correct outputs when compared against their respective software-based integer reference models.
+
+The initial experimental test sweeps covering CNN layer dimensions and hardware configurations should also be completed. This includes preliminary measurements of execution latency, clock cycles, PE utilization, memory traffic, and FPGA resource utilization. The collected results should be organized and accompanied by initial comparisons identifying the performance characteristics and architectural trade-offs between the two mappings.
 
 \cleardoublepage{}
 
