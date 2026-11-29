@@ -216,15 +216,48 @@ FEATHER  \cite{tong2024feather} is a reconfigurable neural network accelerator i
 
 \section{Problem Statement}
 
-The problem is stated here in one coherent paragraph summarizing your RRW.
+Despite extensive studies on CNN accelerators, systolic arrays, and tensor data layouts, limited research has explored the performance trade-offs between NCHW and NHWC mappings in FPGA-based weight-stationary systolic arrays using implicit im2col. There remains a lack of systematic evaluations on resource-constrained FPGA platforms, particularly in understanding how these mappings affect execution performance, memory efficiency, hardware resource utilization, and energy consumption across varying CNN layer dimensions and hardware configurations. This leaves a gap in determining the conditions under which each mapping is more efficient for FPGA-based CNN inference acceleration.
 
 \section{Objectives of the Project}
 \label{section:sec_obj}
-The \textbf{concrete} goals of the project are stated here. Define the metrics that will measure the success of your project. It will be the basis for your examiner for your 198 grade.
+In this project, we have the following objectives:
+
+\begin{enumerate}
+    \item \textbf{Design and implement} two CNN inference accelerator architectures using NCHW and NHWC implicit im2col mappings, respectively, with a weight-stationary systolic array on the Nexys Video board equipped with an Artix-7 XC7A200T FPGA.
+
+    \item \textbf{Evaluate the functional correctness} of both implementations by comparing their FPGA-generated outputs against independent software-based integer reference implementations using identical input tensors, weights, and quantization parameters.
+
+    \item \textbf{Investigate the effects of CNN layer dimensions} on the performance of both architectures by varying input channels, output channels, spatial dimensions, and convolution kernel sizes.
+
+    \item \textbf{Determine the effects of hardware configurations} on both architectures by evaluating different systolic array sizes and on-chip SRAM capacities.
+
+    \item \textbf{Measure and compare the performance} of both architectures using the following metrics:
+    \begin{itemize}
+        \item Execution latency and clock cycles;
+        \item Processing element (PE) utilization;
+        \item DDR memory traffic and on-chip SRAM utilization;
+        \item FPGA resource utilization;
+        \item Maximum verified operating frequency;
+        \item Board-level power and energy consumption.
+    \end{itemize}
+
+    \item \textbf{Assess the applicability of both mappings to practical CNN inference workloads} by implementing and benchmarking an MNIST CNN and All-CNN-C for CIFAR-10 using quantized model parameters.
+
+    \item \textbf{Identify and analyze the architectural trade-offs} between NCHW and NHWC mappings to determine the layer dimensions and hardware configurations under which each architecture achieves better performance, memory efficiency, and hardware resource utilization.
+\end{enumerate}
 
 \section{Scopes and Limitations}
 \label{scopes}
-This optional section defines the scope of the project. The project must be doable in 16 weeks and this section ensures that limit to be possible for you. The stated goals from section \ref{section:sec_obj} may not be achievable within 16 weeks if you don't define the scope.
+
+This project focuses on the design, implementation, and comparative evaluation of two FPGA-based CNN inference accelerators using NCHW and NHWC implicit im2col mappings with a weight-stationary systolic array. Both architectures will be implemented in RTL and deployed on the Nexys Video board equipped with an Artix-7 XC7A200T FPGA.
+
+The study will examine the effects of CNN layer dimensions, including input channels, output channels, spatial dimensions, and kernel sizes, as well as hardware configurations involving systolic array dimensions and on-chip SRAM capacities. For fair comparison, both architectures will use identical external DDR tensor ordering, data types, weight-stationary dataflow, memory capacity and partitioning, and output processing configurations. Both will use signed INT8 inputs and weights with signed INT32 accumulations, differing primarily in their on-chip activation organization and data-feeding mechanisms.
+
+The architectures will be evaluated using two CNN benchmarks: an MNIST CNN and All-CNN-C for CIFAR-10. Both models will be trained, calibrated, and quantized before FPGA deployment. Evaluation metrics will include functional correctness, execution latency, clock cycles, PE utilization, memory traffic, FPGA resource utilization, maximum verified operating frequency, and board-level power and energy consumption. Measurements will be conducted at a common frequency of 20 MHz and at each architecture's highest verified operating frequency.
+
+The study is limited to NCHW and NHWC mappings using implicit im2col and weight-stationary systolic arrays. It will not cover other tensor layouts, dataflows, convolution-lowering methods, numerical formats, or FPGA platforms. Layer-dimension experiments will use predetermined configurations with zero padding, unit stride, and unit dilation, while model benchmarks will follow their respective network architectures.
+
+For practical CNN evaluation, FPGA inference will use one selected test image per model, while model accuracy will be assessed using the complete test datasets in software. Additionally, power and energy measurements will represent the overall Nexys Video board consumption rather than the accelerator alone. Thus, the findings may not directly generalize to other FPGA devices, ASICs, or commercial CNN accelerators.
 
 \cleardoublepage{}
 
