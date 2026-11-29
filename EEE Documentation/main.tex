@@ -155,7 +155,7 @@ While standard or explicit im2col simplifies the convolutions into GEMM, it requ
 
 \section{Research Gaps}
 \label{section:sec01_04}
-Since implicit im2col relies on real-time address calculation rather than physical data duplication, the underlying memory layout of the 4D tensor regulates memory accesses, bank conflicts, and AGU complexity.  Two of the most notable layouts are NHWC (Batch, Height, Width, Channel), which groups all channels of the same pixel together in memory, and NCHW (Batch, Channel, Height, Width), which groups pixels of the same channel together \cite{apxmlMemoryLayout}. While existing studies have examined the comparisons of NHWC and NCHW layouts across various CNN architectures, how they behave within FPGA-based weight-stationary systolic arrays utilizing implicit im2col remains largely uncharacterized. To bridge this gap, this study aims to conduct a systematic evaluation of NHWC- and NCHW-based implicit im2col architectures across varying layer dimensions, systolic array sizes, and on-chip memory capacities to analyze their trade-offs in execution performance, PE utilization, FPGA resource utilization, memory efficiency, and energy consumption.
+Since implicit im2col relies on real-time address calculation rather than physical data duplication, the underlying memory layout of the 4D tensor regulates memory accesses, bank conflicts, and AGU complexity.  Two of the most notable layouts are NHWC (Batch, Height, Width, Channel), which groups all channels of the same pixel together in memory, and NCHW (Batch, Channel, Height, Width), which groups pixels of the same channel together \cite{apxmlMemoryLayout}. While existing studies have examined the comparisons of NHWC and NCHW layouts across various CNN architectures, how they behave within FPGA-based weight-stationary systolic arrays utilizing implicit im2col remains largely uncharacterized. To bridge this gap, this study aims to conduct a systematic evaluation of NHWC- and NCHW-based implicit im2col architectures—both storing tensors in external DDR memory in NCHW order while differing in how activations are organized in on-chip SRAM and streamed to the systolic array—across varying layer dimensions, systolic array sizes, and on-chip memory capacities to analyze their trade-offs in execution performance, PE utilization, FPGA resource utilization, memory efficiency, and energy consumption.
 
 
 \cleardoublepage{}
@@ -260,7 +260,7 @@ This section describes the tensor dimensions and their labels, as shown in Table
     \label{tab:tensor-dimensions}
 \end{table}
 
-\section{Implementations}
+\section{Implementations}\label{sec:Implementations}
 
 This section describes the lowering methods and architectures, including their common
 configurations and tiling loop.
@@ -599,7 +599,7 @@ Summing the cases from Tables~\ref{tab:layer-sweeps} and~\ref{tab:hardware-sweep
 overlapping cases once, we get 215 cases per architecture, making 430 cases. Then, with two
 clock conditions to test on, we get up to 860 board cases.
 
-\section{Model Benchmarks}
+\section{Model Benchmarks}\label{sec:ModelBenchmarks}
 
 This section describes the benchmarks that will be done on two models, MNIST CNN and All-CNN-C
 on CIFAR-10, to test how the two architectures’ performance tradeoffs carry over to actual networks.
@@ -977,7 +977,22 @@ the differences between NCHW and NHWC.
 
 \chapter{Preliminary Findings\label{cha:Prelims}}
 
-This is an \emph{optional} chapter that reports on the feasibility of your project. You may be required by your adviser to have a preliminary work ready by the end of the semester.
+To validate the feasibility of the proposed architectures and verify end-to-end functionality correctness prior to full board-level parameter sweeps, both the NHWC and NCHW implicit im2col accelerators were implemented in Register-Transfer Level (RTL) targeting the Artix-7 XC7A200T FPGA on the Nexys Video board. Following the baseline hardware configuration in Section~\ref{sec:Implementations} and the benchmark configuration in Section~\ref{sec:ModelBenchmarks}, both designs were instantiated with a $10 \times 10$ weight-stationary systolic array and 15 KiB of on-chip SRAM partitioned in a 1:1:4 ratio across input, weight, and output buffers. Both architectures incorporate on-chip sequential layer-descriptor fetching from external memory as well as built-in post accumulation bias addition, integer requantization, and hardware ReLu activation clamping.
+
+\section{Model Quantization and RTL Functional Verification}
+\label{section:sec05_01}
+
+\section{Synthesis Resource Utilization and Maximum Operating Frequency}
+\label{section:sec05_02}
+
+\section{Execution Cycle Counts}
+\label{section:sec05_03}
+
+\section{Latency, Estimated Power, and Estimated Energy}
+\label{section:sec05_04}
+
+\section{Preliminary Trade-offs}
+\label{section:sec05_05}
 
 \cleardoublepage{}
 
