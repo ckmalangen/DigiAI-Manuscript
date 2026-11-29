@@ -91,7 +91,7 @@ Collette Mala\~{n}gen\\ 2023-03303\\ \emph{BS Computer Engineering}
 Adelson Chua
 }
 \othermembers{
-Carl Aries Oliva\\\
+Carl Aries Oliva\\
 Jose Francois Abedejos\\
 Allen Jason Tan
 }
@@ -147,7 +147,7 @@ Systolic array architectures accelerate deep learning workloads by interconnecti
 \begin{figure} [H]
     \centering
     \includegraphics[scale=0.5]{figures/im2col.png}
-    \caption{Transforming Convolution to GEMM using im2col}
+    \caption{Transforming convolution to GEMM using im2col}
     \label{fig:S11_graph}
 \end{figure}
 
@@ -182,7 +182,7 @@ To capitalize on CNN weight reuse and minimize memory-access bottleneck, we plan
 
 Beyond compute array organization, the way 4D convolutional tensors are arranged in on-chip memory critically affects memory bandwidth utilization, routing complexity, and end-to-end execution latency in neural network accelerators. HopScotch \cite{lee2025hopscotch} addresses this bottleneck by showing how tensor layout mismatches between consecutive neural network layers account for over half of the total execution cycles on systolic NPUs. Thus, the HopScotch framework is made for selecting data layouts across deep neural network layers at compile time using a beam-search solver that examines a set of strided cyclic formats, beyond NHWC and NCHW, and dynamically reorders the tensors between layers depending on which format is most efficient to use for each layer. However, HopScotch targets large NPU systems with massive PE arrays, large on-chip buffers, and multi-core vector processors which causes heavy architectural overhead which makes it unsuitable for direct hardware trade-offs between static data layouts such as NHWC and NCHW.
 
-Zhou et al. \cite{zhou2021implicit} examined how convolutional layers are lowered onto GEMM-based accelerators and how explicit im2col incurred execution time overhead due to severe memory footprint expansion from redundant data duplication. Consequently, they focused on the implicit im2col algorithm to eliminate the large matrix duplications, forming lowered feature maps on the fly as activations stream into the systolic array. They first examined a prior multi-banked implicit im2col architecture where the IFMap elements are distributed across heavily banked on-chip Static Random-Access Memory (SRAM) and routed to the appropriate PEs each cycle using a large crossbar interconnect to prevent bank conflicts as shown in figure~\ref{fig:nchwzhou}.  This serves as the basis of our NCHW implementation.
+Zhou et al. \cite{zhou2021implicit} examined how convolutional layers are lowered onto GEMM-based accelerators and how explicit im2col incurred execution time overhead due to severe memory footprint expansion from redundant data duplication. Consequently, they focused on the implicit im2col algorithm to eliminate the large matrix duplications, forming lowered feature maps on the fly as activations stream into the systolic array. They first examined a prior multi-banked implicit im2col architecture where the IFMap elements are distributed across heavily banked on-chip Static Random-Access Memory (SRAM) and routed to the appropriate PEs each cycle using a large crossbar interconnect to prevent bank conflicts as shown in Figure~\ref{fig:nchwzhou}.  This serves as the basis of our NCHW implementation.
 
 \begin{figure} [H]
     \centering
@@ -191,7 +191,7 @@ Zhou et al. \cite{zhou2021implicit} examined how convolutional layers are lowere
     \label{fig:nchwzhou}
 \end{figure}
 
-However, they showed that the large crossbar interconnect design scales poorly because the crossbar area and power grow quadratically with array size, while strided convolutions suffer throughput degradation when reduced GEMM tile latencies fail to hide SRAM filling times. To overcome the scalability and strided-convolution bottlenecks, Zhou et al. formed the crossbar-free im2col algorithm. By storing IFMaps in an NHWC memory layout where elements sharing the same spatial position across channels are packed as wide words into independent single-banked SRAM arrays, each spatial vector streams to a fixed PE row using skewed address generation rather than physical data crossbars as seen in figure~\ref{fig:nhwczhou}. This serves as the basis of our NHWC implementation.
+However, they showed that the large crossbar interconnect design scales poorly because the crossbar area and power grow quadratically with array size, while strided convolutions suffer throughput degradation when reduced GEMM tile latencies fail to hide SRAM filling times. To overcome the scalability and strided-convolution bottlenecks, Zhou et al. formed the crossbar-free im2col algorithm. By storing IFMaps in an NHWC memory layout where elements sharing the same spatial position across channels are packed as wide words into independent single-banked SRAM arrays, each spatial vector streams to a fixed PE row using skewed address generation rather than physical data crossbars as seen in Figure~\ref{fig:nhwczhou}. This serves as the basis of our NHWC implementation.
 
 \begin{figure} [H]
     \centering
@@ -205,7 +205,7 @@ Although Zhou et al. established the microarchitectural basis for both implicit 
 FEATHER  \cite{tong2024feather} is a reconfigurable neural network accelerator implemented on a Xilinx ZCU104 FPGA that dynamically switches between NHWC, NCHW and other tiled tensor data layouts at layer granularity. To avoid on-chip memory bank conflicts when transitioning between layers with different data layouts, FEATHER uses its spatial processing engine with a multi-stage butterfly reduction network that reorders output activations into the subsequent layer’s expected layout as input activations. During execution, the compute utilization and effective memory bandwidth considering bank conflicts are obtained to benchmark FEATHER against full-system accelerators such as Xilinx DPU, Gemmini, and Edge TPU, rather than isolating the direct impact of the data layouts such as NHWC and NCHW on the throughput and resource efficiency.
 
 \section{NHWC and NCHW Comparisons in CPUs/GPUs}
-\label{section:sec02_02}
+\label{section:sec02_03}
 
 \cleardoublepage{}
 
@@ -659,14 +659,14 @@ black background.
         \textbf{Stride} &
         \textbf{Pad} &
         \textbf{Nonlinear func} \\\hline
-        Conv1 &
+        Conv16 &
         1 × 1 × 28 × 28 &
         16 × 1 × 8 × 8 &
         1 × 16 × 11 × 11 &
         2 &
         0 &
         ReLU \\\hline
-        Conv2 &
+        Conv8 &
         1 × 16 × 11 × 11 &
         8 × 16 × 5 × 5 &
         1 × 8 × 4 × 4 &
@@ -702,13 +702,13 @@ black background.
         \ssp\footnotesize
         \hangindent=1em
         \noindent\makebox[1em][l]{\textsuperscript{a}}%
-        Only explicitly defined during the Keras training process. In the accelerator, CONV2’s output
+        Only explicitly defined during the Keras training process. In the accelerator, Conv8’s output
         will be treated as Dense32’s input directly\par
     }
 \end{table}
 
 The dense or fully-connected layers will be mapped to a convolution as described in
-Abdelfattah et al~\cite{abdelfattah2018dla}. The flattened input is treated as the channels at one spatial
+Abdelfattah et al.~\cite{abdelfattah2018dla}. The flattened input is treated as the channels at one spatial
 position, with each output neuron computed by a 1~×~1 filter that spans all input channels.
 
 \pagebreak[0]
@@ -888,7 +888,7 @@ scale~\cite{jacob2018quantization}:
 \end{equation}
 
 On export, we will convert the trained weights to INT8 by dividing them by their weight scale and
-rounding. We will also convert each bias to INT32 by dividing it by the bias scale (input scale x weight
+rounding. We will also convert each bias to INT32 by dividing it by the bias scale (input scale × weight
 scale) and rounding. The computed scaling factors per layer will be approximated using an integer
 multiplier and a right shift as well, as shown in Equation~\eqref{eq:multiplier-shift}~\cite{jacob2018quantization}:
 
@@ -918,7 +918,7 @@ latency, PE utilization, cycle counts, and FPGA resource utilization of our arch
 
 The FPGA outputs of the sweeps and model benchmarks will be tested for an exact match against
 independent integer references generated via Python. These references will model the same data types and
-requantization on output-write described in Table~\ref{tab:common-configurations}
+requantization on output-write described in Table~\ref{tab:common-configurations}.
 
 \subsection{Model Accuracy}
 
@@ -945,7 +945,7 @@ same test image~\cite{ji2026c2fdeploy}.
 
 \subsubsection{Statistics to Report}
 
-We will report mean, standard deviation, and median across timed runs~\cite{ji2026c2fdeploy}
+We will report mean, standard deviation, and median across timed runs~\cite{ji2026c2fdeploy}.
 
 \subsection{PE Utilization in Core Execution}
 
@@ -1011,13 +1011,13 @@ the differences between NCHW and NHWC.
 
 \chapter{Preliminary Findings\label{cha:Prelims}}
 
-To validate the feasibility of the proposed architectures and verify end-to-end functionality correctness prior to full board-level parameter sweeps, both the NHWC and NCHW implicit im2col accelerators were implemented in Register-Transfer Level (RTL) targeting the Artix-7 XC7A200T FPGA on the Nexys Video board. Following the baseline hardware configuration in Section~\ref{sec:Implementations} and the benchmark configuration in Section~\ref{sec:ModelBenchmarks}, both designs were instantiated with a $10 \times 10$ weight-stationary systolic array and 15 KiB of on-chip SRAM partitioned in a 1:1:4 ratio across input, weight, and output buffers. Both architectures incorporate on-chip sequential layer-descriptor fetching from external memory as well as built-in post accumulation bias addition, integer quantization, and hardware ReLu activation clamping.
+To validate the feasibility of the proposed architectures and verify end-to-end functionality correctness prior to full board-level parameter sweeps, both the NHWC and NCHW implicit im2col accelerators were implemented in Register-Transfer Level (RTL) targeting the Artix-7 XC7A200T FPGA on the Nexys Video board. Following the baseline hardware configuration in Section~\ref{sec:Implementations} and the benchmark configuration in Section~\ref{sec:ModelBenchmarks}, both designs were instantiated with a $10 \times 10$ weight-stationary systolic array and 15 KiB of on-chip SRAM partitioned in a 1:1:4 ratio across input, weight, and output buffers. Both architectures incorporate on-chip sequential layer-descriptor fetching from external memory as well as built-in post accumulation bias addition, integer quantization, and hardware ReLU activation clamping.
 
 \section{Model Quantization and RTL Functional Verification}
 \label{section:sec05_01}
 The MNIST CNN benchmark described in Section~\ref{section:networkdetails} was trained in Keras and calibrated to INT8 weights and activations and INT32 biases. Across the 10,000-image MNIST test set, the floating-point model achieved 98.65\% classification accuracy, while the quantized integer reference model achieved 98.62\%, representing a small 0.03\% accuracy drop.
 
-In RTL simulation, both the NHWC and NCHW accelerator implementations were evaluated across 20 selected test images against the Python golden reference. Both designs achieved bit-exact accuracy across all intermediate and final layer outputs and correctly classified 20 out of 20 test samples as seen in figure~\ref{fig:classification}, confirming the functional accuracy of the layer-chaining controller, implicit im2col address generation, and quantization-ReLU datapath.
+In RTL simulation, both the NHWC and NCHW accelerator implementations were evaluated across 20 selected test images against the Python golden reference. Both designs achieved bit-exact accuracy across all intermediate and final layer outputs and correctly classified 20 out of 20 test samples as seen in Figure~\ref{fig:classification}, confirming the functional accuracy of the layer-chaining controller, implicit im2col address generation, and quantization-ReLU datapath.
 
 \begin{figure} [H]
     \centering
@@ -1029,18 +1029,18 @@ In RTL simulation, both the NHWC and NCHW accelerator implementations were evalu
 \section{Synthesis Resource Utilization and Maximum Operating Frequency}
 \label{section:sec05_02}
 
-Post-synthesis resource utilization on the Artix-7 XC7A200T FPGA is summarized in figure~\ref{fig:utilization}.
+Post-synthesis resource utilization on the Artix-7 XC7A200T FPGA is summarized in Figure~\ref{fig:utilization}.
 
 \begin{figure} [H]
     \centering
     \includegraphics[scale=0.4]{figures/results/utilization.png}
-    \caption{FPGA Utilization Percentage}
+    \caption{FPGA utilization percentage}
     \label{fig:utilization}
 \end{figure}
 
 The NHWC architecture achieves substantially lower hardware overhead across every resource category, requiring 65.2\% fewer LUTs, 41.7\% fewer flip-flops, 33.3\% fewer BRAM tiles, and 46.5\% fewer DSPs than NCHW. This difference comes from the activation-feeding architectures detailed in Section 4.2.2 where NHWC maps each input channel to a fixed PE row via simple skewed address offsets while NCHW requires per-row bank and word address calculation, dynamic bank-conflict resolution logic, dual activation vector slots, and a crossbar interconnect.
 
-Since NCHW's central scheduler bank-service and address-planning logic constrains its critical path, NHWC attains a 31.4\% higher estimated $F_{\max}$ as seen in table~\ref{tab:fmax_comparison}.
+Since NCHW's central scheduler bank-service and address-planning logic constrains its critical path, NHWC attains a 31.4\% higher estimated $F_{\max}$ as seen in Table~\ref{tab:fmax_comparison}.
 
 \begin{table}[H]
 \centering
@@ -1055,7 +1055,7 @@ Since NCHW's central scheduler bank-service and address-planning logic constrain
 \textbf{NCHW} & 26.589 \\
 \hline
 \end{tabular}
-\caption{Estimated Maximum Operating Frequency ($F_{\max}$)}
+\caption{Estimated maximum operating frequency ($F_{\max}$)}
 \label{tab:fmax_comparison}
 \end{table}
 
@@ -1064,7 +1064,7 @@ Since NCHW's central scheduler bank-service and address-planning logic constrain
 
 To show architectural trade-offs across varying layer topologies, cycle counts were obtained across individual execution phases—planning, input loads, kernel and bias loads, core execution, and output writes—for each layer of the MNIST CNN benchmark.
 
-As shown in table~\ref{tab:cycles_conv16}, NCHW achieves a substantial execution-cycle advantage in Conv16, reducing total layer cycles by 46.10\% mostly because of the difference between the core execution cycles from 45,408 down to 7,216 cycles. Because Conv16 processes a large $1\times28\times28$ input feature map with only a single input channel and NHWC assigns one input channel per PE row, nine of NHWC's ten PE rows remain idle during every tap. In contrast, NCHW unrolls spatial sliding-window elements across all ten PE rows simultaneously, amortizing its 417-cycle planning overhead.
+As shown in Table~\ref{tab:cycles_conv16}, NCHW achieves a substantial execution-cycle advantage in Conv16, reducing total layer cycles by 46.10\% mostly because of the difference between the core execution cycles from 45,408 down to 7,216 cycles. Because Conv16 processes a large $1\times28\times28$ input feature map with only a single input channel and NHWC assigns one input channel per PE row, nine of NHWC's ten PE rows remain idle during every tap. In contrast, NCHW unrolls spatial sliding-window elements across all ten PE rows simultaneously, amortizing its 417-cycle planning overhead.
 
 \begin{table}[H]
 \centering
@@ -1080,11 +1080,11 @@ As shown in table~\ref{tab:cycles_conv16}, NCHW achieves a substantial execution
 \textbf{NCHW} & 493 & 9,856 & 22,528 + 176 & 7,216 & 3,872 & 22 & 44,163 \\
 \hline
 \end{tabular}
-\caption{Cycle Counts for Layer 0: Conv16}
+\caption{Cycle counts for layer 0: Conv16}
 \label{tab:cycles_conv16}
 \end{table}
 
-In Conv8, shown in table~\ref{tab:cycles_conv8}, the performance gap narrows considerably, with NCHW retaining a slight 0.86\% advantage. Since the 16 input channels exceed the ten-row systolic array height, both architectures achieve high PE row utilization and overall layer latency is dominated by external kernel transfers. Within the compute and scheduling phases, NCHW's 488-cycle savings in core execution slightly outweigh its 161-cycle planning overhead.
+In Conv8, shown in Table~\ref{tab:cycles_conv8}, the performance gap narrows considerably, with NCHW retaining a slight 0.86\% advantage. Since the 16 input channels exceed the ten-row systolic array height, both architectures achieve high PE row utilization and overall layer latency is dominated by external kernel transfers. Within the compute and scheduling phases, NCHW's 488-cycle savings in core execution slightly outweigh its 161-cycle planning overhead.
 
 \begin{table}[H]
 \centering
@@ -1100,11 +1100,11 @@ In Conv8, shown in table~\ref{tab:cycles_conv8}, the performance gap narrows con
 \textbf{NCHW} & 202 & 7,040 & 25,600 + 32 & 4,640 & 256 & 8 & 37,778 \\
 \hline
 \end{tabular}
-\caption{Cycle Counts for Layer 1: Conv8}
+\caption{Cycle counts for layer 1: Conv8}
 \label{tab:cycles_conv8}
 \end{table}
 
-Conversely, table~\ref{tab:cycles_dense32} shows that NHWC outperforms NCHW by 13.33\% in Dense32. Since Dense32 is mapped as a $1\times1$ convolution across 128 channels with no spatial extent, NCHW cannot amortize its multi-bank address-planning and core startup overhead across sliding windows, incurring 503 additional planning cycles and 1,248 additional core execution cycles across the 52 core jobs.
+Conversely, Table~\ref{tab:cycles_dense32} shows that NHWC outperforms NCHW by 13.33\% in Dense32. Since Dense32 is mapped as a $1\times1$ convolution across 128 channels with no spatial extent, NCHW cannot amortize its multi-bank address-planning and core startup overhead across sliding windows, incurring 503 additional planning cycles and 1,248 additional core execution cycles across the 52 core jobs.
 
 \begin{table}[H]
 \centering
@@ -1120,11 +1120,11 @@ Conversely, table~\ref{tab:cycles_dense32} shows that NHWC outperforms NCHW by 1
 \textbf{NCHW} & 546 & 1,024 & 8,192 + 32 & 3,224 & 64 & 52 & 13,134 \\
 \hline
 \end{tabular}
-\caption{Cycle Counts for Layer 2: Dense32}
+\caption{Cycle counts for layer 2: Dense32}
 \label{tab:cycles_dense32}
 \end{table}
 
-A similar trend as Dense32 can be seen in Dense10, as seen in table~\ref{tab:cycles_dense10}, where NHWC uses 15.27\% fewer cycles than NCHW. Across the four $1\times1$ core jobs, NCHW spends 71 more cycles in address planning and 96 more cycles in core execution than NHWC's direct channel-to-row mapping.
+A similar trend as Dense32 can be seen in Dense10, as seen in Table~\ref{tab:cycles_dense10}, where NHWC uses 15.27\% fewer cycles than NCHW. Across the four $1\times1$ core jobs, NCHW spends 71 more cycles in address planning and 96 more cycles in core execution than NHWC's direct channel-to-row mapping.
 
 \begin{table}[H]
 \centering
@@ -1140,11 +1140,11 @@ A similar trend as Dense32 can be seen in Dense10, as seen in table~\ref{tab:cyc
 \textbf{NCHW} & 108 & 64 & 640 + 10 & 248 & 20 & 4 & 1,094 \\
 \hline
 \end{tabular}
-\caption{Cycle Counts for Layer 3: Dense10 ($32\times1\times1 \rightarrow 10\times1\times1$)}
+\caption{Cycle counts for layer 3: Dense10 ($32\times1\times1 \rightarrow 10\times1\times1$)}
 \label{tab:cycles_dense10}
 \end{table}
 
-Across the entire network, shown in figure~\ref{fig:cyclecount}, NCHW achieves 36,184 cycles or 27.31\% fewer cycles than NHWC. Both include 119 fetch-and-launch cycles across 108 layer-descriptor reads from external memory. Ultimately, NCHW's 38,192-cycle core execution savings on the spatial Conv16 layer outweigh NHWC's combined 1,918-cycle advantage on the dense layers and NCHW's higher planning overhead.
+Across the entire network, shown in Figure~\ref{fig:cyclecount}, NCHW uses 96,288 cycles, which is 36,184 cycles or 27.31\% fewer cycles than NHWC (132,472). Both include 119 fetch-and-launch cycles across 108 layer-descriptor reads from external memory. Ultimately, NCHW's 38,192-cycle core execution savings on the spatial Conv16 layer outweigh NHWC's combined 1,918-cycle advantage on the dense layers and NCHW's higher planning overhead.
 
 \begin{figure} [H]
     \centering
@@ -1158,7 +1158,7 @@ Across the entire network, shown in figure~\ref{fig:cyclecount}, NCHW achieves 3
 
 To assess post-synthesis end-to-end execution efficiency, latency, estimated power, and total inference energy were evaluated at both the 20 MHz common baseline clock and each architecture's respective estimated $F_{\max}$. Specifically, latency is computed from the start-to-done RTL cycle count and clock period, power is estimated in Vivado using Switching Activity Interchange Format (SAIF) capture from post-synthesis functional simulation, and total energy is calculated as the product of estimated power and latency.
 
-As shown in table~\ref{tab:latency_mnist}, NCHW achieves a 27.31\% lesser latency ($1.38\times$ speedup) at the common 20 MHz clock, reflecting its lower whole-model cycle count. When evaluated at each respective estimated $F_{\max}$, NCHW maintains a 4.48\% advantage ($1.05\times$ speedup) against NHWC.
+As shown in Table~\ref{tab:latency_mnist}, NCHW achieves a 27.31\% lesser latency ($1.38\times$ speedup) at the common 20 MHz clock, reflecting its lower whole-model cycle count. When evaluated at each respective estimated $F_{\max}$, NCHW maintains a 4.48\% advantage ($1.05\times$ speedup) against NHWC.
 
 \begin{table}[H]
 \centering
@@ -1174,7 +1174,7 @@ As shown in table~\ref{tab:latency_mnist}, NCHW achieves a 27.31\% lesser latenc
 \textbf{NCHW} & 4.8144 & 3.6214 \\
 \hline
 \end{tabular}
-\caption{Whole-Model Latency on MNIST CNN}
+\caption{Whole-model latency on MNIST CNN}
 \label{tab:latency_mnist}
 \end{table}
 
@@ -1194,11 +1194,11 @@ Table~\ref{tab:power_mnist} shows that NCHW draws 0.74\% less total estimated po
 \textbf{NCHW} & 12 / 123 / 135 & 16 / 123 / 139 \\
 \hline
 \end{tabular}
-\caption{Whole-Model Estimated FPGA Power (Dynamic / Static / Total) on MNIST CNN}
+\caption{Whole-model estimated FPGA power (dynamic / static / total) on MNIST CNN}
 \label{tab:power_mnist}
 \end{table}
 
-From table~\ref{tab:energy_mnist}, NCHW consumes 27.85\% less estimated total energy ($1.39\times$ reduction) at the common 20 MHz clock, combining its lower latency and power dissipation. At each respective estimated $F_{\max}$, NCHW retains a 9.68\% energy advantage ($1.11\times$ reduction) over NHWC.
+From Table~\ref{tab:energy_mnist}, NCHW consumes 27.85\% less estimated total energy ($1.39\times$ reduction) at the common 20 MHz clock, combining its lower latency and power dissipation. At each respective estimated $F_{\max}$, NCHW retains a 9.68\% energy advantage ($1.11\times$ reduction) over NHWC.
 
 \begin{table}[H]
 \centering
@@ -1214,7 +1214,7 @@ From table~\ref{tab:energy_mnist}, NCHW consumes 27.85\% less estimated total en
 \textbf{NCHW} & 0.058 / 0.592 / 0.650 & 0.058 / 0.445 / 0.503 \\
 \hline
 \end{tabular}
-\caption{Whole-Model Estimated Inference Energy (Dynamic / Static / Total) on MNIST CNN}
+\caption{Whole-model estimated inference energy (dynamic / static / total) on MNIST CNN}
 \label{tab:energy_mnist}
 \end{table}
 
