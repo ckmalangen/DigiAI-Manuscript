@@ -1,7 +1,7 @@
 %% LyX 2.3.2-2 created this file.  For more info, see http://www.lyx.org/.
 %% Do not edit unless you really know what you are doing.
 \documentclass[english]{upeeei}
-\usepackage[latin9]{inputenc}
+\usepackage[utf8]{inputenc}
 \usepackage{geometry}
 \setcounter{secnumdepth}{3}
 \setcounter{tocdepth}{3}
@@ -13,7 +13,6 @@
 \usepackage{units}
 \usepackage[indent=1.5em]{parskip}
 \usepackage{graphicx}
-\usepackage{subfigure} 
 \usepackage{url}  
 %\usepackage{stfloats}  
 \usepackage{amsmath}   
@@ -59,6 +58,7 @@
 \makeatother
 
 \usepackage{babel}
+\usepackage[hidelinks]{hyperref}
 \begin{document}
 %%% UP EEEI undergraduate project template
 %% v0.1 by Louis P. Alarcon 11/22/2011
@@ -87,10 +87,10 @@ Collette Mala\~{n}gen\\ 2023-03303\\ \emph{BS Computer Engineering}
 \degreesemester{December} 
 
 % Put your advisers here:
-\chair{Joel Joseph S. Marciano}
+\chair{Anastacia Alvarez\\
+Adelson Chua
+}
 \othermembers{
-Anastacia Alvarez\\
-Adelson Chua\\
 Carl Aries Oliva\\\
 Jose Francois Abedejos\\
 Allen Jason Tan
@@ -129,36 +129,82 @@ Convolutional neural networks (CNNs) are widely used for vision and spatial task
 \cleardoublepage{}
 \chapter{Introduction\label{cha:Introduction}}
 
-This part of your proposal introduces the different concepts needed to be known by the reader for them to understand the problem you are trying to solve. Note that this may be the last chapter you will write when writing the proposal since it covers the summary of the entire proposal.
-
-This chapter title need not be as specified, but covers such content.
-
-
 \section{Background of Neural Networks}
 \label{section:sec01_01}
-An Artificial Neural Network (ANN) is a computational model used for machine learning systems consisting of interconnected artificial neurons that imitate the neurons in human brains and forms layers to learn with pattern recognition from training data. Among different neural network architectures, Convolutional Neural Networks (CNNs) have emerged as the standard for vision and spatial tasks due to their high feature-extraction capability
-\section{Image to Column (im2col)}
+Artificial Intelligence (AI) has become a foundational technology across modern computing, allowing systems to perform cognitive tasks ranging from perception to decision-making. Machine Learning (ML) has emerged as a core branch of AI specializing in learning statistical patterns to make predictions directly from data without explicit programmed instructions. As datasets and problem complexity have become increasingly complicated, deep learning, a subset of ML, has become the staple to learn complex patterns directly from large amounts of data as it can automatically extract features from raw inputs like images, audio, and text. 
+
+An Artificial Neural Network (ANN) is a computational model used for deep learning systems consisting of interconnected artificial neurons that imitate the neurons in human brains and forms layers to learn with pattern recognition from training data \cite{ibmNeuralNetworks}. Among different neural network architectures, Convolutional Neural Networks (CNNs) have emerged as the standard for vision and spatial tasks due to their high feature-extraction capability \cite{reza2026comprehensive}. However, CNN inference and training requires rigorous multiply-accumulate (MAC) operations that overwhelm standard general-purpose Central Processing Units (CPUs) \cite{lecun2015deep}. In order to handle the computational load and accelerate deep learning tasks, specialized machine learning accelerators have been developed. Although these accelerators can reach high peak compute density, they lose efficiency because of memory bottlenecks since energy consumption and execution latency are dominated by off-chip and on-chip memory accesses rather than arithmetic computations \cite{chen2020survey}. Consequently, studies regarding architectural optimizations focus on exploiting data reuse to minimize data movement.
+
+\section{Field-Programmable Gate Array Implementations}
 \label{section:sec01_02}
 
-\section{Memory Mappings}
-\label{section:sec01_03}
+When developing specialized ML accelerators, Field-Programmable Gate Arrays (FPGAs) help provide a reconfigurable hardware platform well-suited for implementing under strict area, power, and memory constraints. Unlike general-purpose CPUs and Graphics Processing Units (GPUs) which rely on fixed memory hierarchies and large off-chip capacities to support large models, FPGAs allow direct customization of both hardware logic and on-chip memory \cite{intelFpgaAi}. This flexibility makes FPGAs more suitable for exploring much denser and resource-efficient accelerator designs.
 
-\section{}
+\section{Systolic Arrays and Image-to-Column}
 \label{section:sec01_03}
+Systolic array architectures accelerate deep learning workloads by interconnecting MAC units into a 2D grid, allowing input data and partial sums to pulse from one processing element (PE) to another, minimizing expensive memory accesses \cite{raja2024systolic}. To map multi-dimensional CNN convolutions efficiently onto systolic arrays, the Image-to-Column (im2col) method can be used. Flattening and unrolling 4D Input Feature Maps (IFMaps) and weight filters into 2D matrices help transform sliding-window convolution operations into standard General Matrix Multiplication (GEMM) operations \cite{facq2026microqonv}. By converting convolutions into GEMM, the data can be streamed rhythmically across the systolic array's 2D grid of PEs, maximizing PE utilization, simplifying control logic, and enabling high spatial and temporal data reuse across rows and columns.
+
+\begin{figure} [H]
+    \centering
+    \includegraphics[scale=0.5]{figures/im2col.png}
+    \caption{Transforming Convolution to GEMM using im2col}
+    \label{fig:S11_graph}
+\end{figure}
+
+While standard or explicit im2col simplifies the convolutions into GEMM, it requires lowering the entire 4D IFMap in software before execution and overlapping receptive-field values to be duplicated into memory multiple times, increasing memory requirements. To mitigate off-chip memory expansion, on-the-fly im2col dynamically assembles lowered matrix tiles inside dedicated on-chip scratchpad buffers immediately before feeding the systolic array. However, it still incurs redundant on-chip memory storage, staging delays, and extra buffer-management logic. To overcome these limitations entirely, implicit im2col can be used which uses Address Generation Units (AGUs) to calculate the matrix coordinates from the original IFMap to stream activations directly into systolic arrays without materializing the matrix memory and avoiding data duplication \cite{yang2022bpim2col}.
+
+\section{Research Gaps}
+\label{section:sec01_04}
+Since implicit im2col relies on real-time address calculation rather than physical data duplication, the underlying memory layout of the 4D tensor regulates memory accesses, bank conflicts, and AGU complexity.  Two of the most notable layouts are NHWC (Batch, Height, Width, Channel), which groups all channels of the same pixel together in memory, and NCHW (Batch, Channel, Height, Width), which groups pixels of the same channel together \cite{apxmlMemoryLayout}. While existing studies have examined the comparisons of NHWC and NCHW layouts across various CNN architectures, how they behave within FPGA-based weight-stationary systolic arrays utilizing implicit im2col remains largely uncharacterized. To bridge this gap, this study aims to conduct a systematic evaluation of NHWC- and NCHW-based implicit im2col architectures—both storing tensors in external DDR memory in NCHW order while differing in how activations are organized in on-chip SRAM and streamed to the systolic array—across varying layer dimensions, systolic array sizes, and on-chip memory capacities to analyze their trade-offs in execution performance, PE utilization, FPGA resource utilization, memory efficiency, and energy consumption.
 
 
 \cleardoublepage{}
 
 \chapter{Related Work\label{cha:RRW}}
 
-This chapter details the different works \textbf{related} to your topic. The rule of thumb in writing this section is to start from a broad range of topics and narrowing it down to your topic of interest.
+Optimizing CNNs' inference and training executions require designing compute dataflow that should be compatible with how multi-dimensional tensors are arranged in memory to exploit data reuse to minimize data movement and consequently limit memory bottlenecks. While prior work has characterized weight-stationary systolic arrays and demonstrated the efficiency of implicit im2col mappings to address these memory issues, existing layout studies either target general-purpose CPUs and GPUs, evaluate custom or dynamically switched layouts on Application-Specific Integrated Circuit (ASIC) and  Neural Processing Units (NPUs). This study aims to isolate the architectural and hardware-level trade-offs between NHWC and NCHW within FPGA-based weight-stationary systolic arrays employing implicit im2col.
 
-Note that this is a \emph{review} so you need to identify the \emph{problems} of the work you are reviewing. Critically criticize their work, identify what is common between them and differentiate your proposed solution from them. This is the most difficult part of your proposal.
-
-\section{Section 2-1}
+\section{Systolic Array Dataflows}
 \label{section:sec02_01}
 
-\section{Section 2-2}
+Traditional computing platforms such as CPUs and GPUs are fundamentally constrained by the Von Neumann bottleneck when executing large-scale deep learning workloads. In Von Neumann architectures, processing units and memory are decoupled across a shared data pathway, forcing processors to repeatedly fetch operands and write back intermediate results for every arithmetic operation which creates severe latency and energy bottlenecks during dense matrix multiplications. While GPUs try to alleviate these bottlenecks by executing instructions in parallel arithmetic logic units (ALUs), they still incur substantial overhead from register-file accesses, shared-memory traffic, and general-purpose control logic. To overcome these limitations, ASICs such as Google’s Tensor Processing Unit (TPU) replace general-purpose cores with dedicated Matrix Multiplication Units (MXUs) formed in a systolic array \cite{googleCloudTpuArch}.
+
+A systolic array organizes a 2D grid of interconnected MAC PEs that rhythmically pass activations and weights across neighboring cells while accumulating partial sums locally. By keeping the intermediate data moving across local PE interconnects instead of fetching data repeatedly from memory, systolic arrays minimize off-chip and on-chip accesses which mitigates memory bandwidth bottlenecks and significantly improves energy efficiency and energy throughput \cite{jouppi2017tpu}.
+
+Specialized deep learning accelerators often use systolic arrays to overcome memory-access bottlenecks of traditional Von Neumann processors during dense matrix multiplications. A study by Raja \cite{raja2024systolic} evaluated the three primary systolic array dataflows, namely Weight Stationary (WS), Input Stationary (IS), and Output Stationary (OS), across varying GEMM dimensions $(M \times N \times P)$ using cycle-level simulation, where $M$ represents the rows of the weight and output matrices, $N$ represents the shared inner dimension between weights and inputs, and $P$ represents the columns of the input and output matrices. The study demonstrated that each dataflow maps a distinct operand matrix on the physical PE grid while streaming the remaining dimensions temporally, and showed that total energy consumption is minimized when the two smallest matrix dimensions are mapped spatially onto the array. Specifically, WS pre-loads the $M \times N$ weight matrix into the PE registers while streaming input activations and partial sums along the $P$ dimension, achieving optimal energy efficiency when the weight matrix dimensions are smaller than the temporal input stream.  
+
+Among the systolic array dataflows, WS dataflow is well-suited for CNN acceleration because it directly exploits the inherent weight-sharing property of convolutional layers. As shown by the study of Chua et al. \cite{chua2022systolic}, pre-loading filter weights into local PE registers allows the same weights to be reused across multiple sliding-window computations while input activations and partial sums stream rhythmically through the array. By holding weights stationary inside the PEs and only needing one input fetch per array row, or column, rather than per PE, this approach substantially reduces memory accesses and yields high power efficiency and performance density on resource-constrained FPGA hardware.
+
+To capitalize on CNN weight reuse and minimize memory-access bottleneck, we plan to adopt a weight-stationary systolic array dataflow for our FPGA accelerator designs. However, while WS execution manages how weights are contained within the PEs, the overall efficiency remains heavily dependent on how input activations are organized in memory and streamed into the array.
+
+\section{Data Layouts of Accelerators}
+\label{section:sec02_02}
+
+Beyond compute array organization, the way 4D convolutional tensors are arranged in on-chip memory critically affects memory bandwidth utilization, routing complexity, and end-to-end execution latency in neural network accelerators. HopScotch \cite{lee2025hopscotch} addresses this bottleneck by showing how tensor layout mismatches between consecutive neural network layers account for over half of the total execution cycles on systolic NPUs. Thus, the HopScotch framework is made for selecting data layouts across deep neural network layers at compile time using a beam-search solver that examines a set of strided cyclic formats, beyond NHWC and NCHW, and dynamically reorders the tensors between layers depending on which format is most efficient to use for each layer. However, HopScotch targets large NPU systems with massive PE arrays, large on-chip buffers, and multi-core vector processors which causes heavy architectural overhead which makes it unsuitable for direct hardware trade-offs between static data layouts such as NHWC and NCHW.
+
+Zhou et al. \cite{zhou2021implicit} examined how convolutional layers are lowered onto GEMM-based accelerators and how explicit im2col incurred execution time overhead due to severe memory footprint expansion from redundant data duplication. Consequently, they focused on the implicit im2col algorithm to eliminate the large matrix duplications, forming lowered feature maps on the fly as activations stream into the systolic array. They first examined a prior multi-banked implicit im2col architecture where the IFMap elements are distributed across heavily banked on-chip Static Random-Access Memory (SRAM) and routed to the appropriate PEs each cycle using a large crossbar interconnect to prevent bank conflicts as shown in figure ~\ref{fig:nchwzhou}.  This serves as the basis of our NCHW implementation.
+
+\begin{figure} [H]
+    \centering
+    \includegraphics[scale=0.5]{figures/nchwzhou.png}
+    \caption{Figure 3.a from Zhou et al. \cite{zhou2021implicit}}
+    \label{fig:nchwzhou}
+\end{figure}
+
+However, they showed that the large crossbar interconnect design scales poorly because the crossbar area and power grow quadratically with array size, while strided convolutions suffer throughput degradation when reduced GEMM tile latencies fail to hide SRAM filling times. To overcome the scalability and strided-convolution bottlenecks, Zhou et al. formed the crossbar-free im2col algorithm. By storing IFMaps in an NHWC memory layout where elements sharing the same spatial position across channels are packed as wide words into independent single-banked SRAM arrays, each spatial vector streams to a fixed PE row using skewed address generation rather than physical data crossbars as seen in figure ~\ref{fig:nhwczhou}. This serves as the basis of our NHWC implementation.
+
+\begin{figure} [H]
+    \centering
+    \includegraphics[scale=0.7]{figures/nhwczhou.png}
+    \caption{Figure 5 from Zhou et al. \cite{zhou2021implicit}}
+    \label{fig:nhwczhou}
+\end{figure}
+
+Although Zhou et al. established the microarchitectural basis for both implicit im2col approaches, their work primarily aimed to validate the crossbar-free NHWC algorithm rather than conduct a comprehensive comparison between NHWC and NCHW across diverse layer shapes, kernel sizes, and strides. Furthermore, their evaluation targeted large ASIC systolic arrays and GPU Tensor Cores, and did not examine the trade-offs in terms of BRAM banking, routing overhead, and hardware resource utilization.
+
+FEATHER  \cite{tong2024feather} is a reconfigurable neural network accelerator implemented on a Xilinx ZCU104 FPGA that dynamically switches between NHWC, NCHW and other tiled tensor data layouts at layer granularity. To avoid on-chip memory bank conflicts when transitioning between layers with different data layouts, FEATHER uses its spatial processing engine with a multi-stage butterfly reduction network that reorders output activations into the subsequent layer’s expected layout as input activations. During execution, the compute utilization and effective memory bandwidth considering bank conflicts are obtained to benchmark FEATHER against full-system accelerators such as Xilinx DPU, Gemmini, and Edge TPU, rather than isolating the direct impact of the data layouts such as NHWC and NCHW on the throughput and resource efficiency.
+
+\section{NHWC and NCHW Comparisons in CPUs/GPUs}
 \label{section:sec02_02}
 
 \cleardoublepage{}
@@ -186,94 +232,743 @@ This optional section defines the scope of the project. The project must be doab
 
 \chapter{Methodology\label{cha:Methodology}}
 
-This chapter outlines the different design and testing techniques you will perform to measure the success of your project. For the designs, detail everything up to the calculations and derivations. Cite your references if possible. Include relevant block diagrams and/or graphs. For the experiments, detail everything down to the number of trials, parameters you will measure, and the number of data points you will measure.
+We will implement and test two architectures on the Nexys Video board~\cite{digilentNexysVideo}, which uses an
+Artix-7 XC7A200T FPGA. One architecture uses NCHW implicit im2col lowering and the
+other uses NHWC. We will run layer-dimension sweeps and hardware configuration sweeps on both
+architectures. Two model benchmarks will also be run on an MNIST CNN and All-CNN-C on CIFAR-10. The
+performance of each architecture will be measured in terms of latency, clock cycles, processing
+element (PE) utilization, FPGA resource utilization, and board energy.
 
-\section{Displaying an Image using includegraphics}
+\section{Tensor Dimension Labeling Conventions}
 
-\begin{figure} [H]
-    \centering
-    \includegraphics[scale=0.5]{figures/S11_hpf.png}
-    \caption{This figure is a graph}
-    \label{fig:S11_graph}
-\end{figure}
-
-Figure \ref{fig:S11_graph} is an example of an image that is inserted using \texttt{includegraphics\{\}} command. The command can use a JPEG, PNG, and GIF file extensions to place an image. The \texttt{figure} float object needs the \texttt{H} in the command seen above to determine how it will be placed. Table \ref{tab:float_placement_identifier} summarizes the different float object placement commands.
-
-\begin{table}[!t]
-    \centering
-    \begin{tabular}{|c|c|}
-        \hline
-        \textbf{Command} & \textbf{Effect} \\\hline
-        h & Place the float \emph{here}, i.e., \emph{approximately}\\
-         & at the same point (however, not \emph{exactly} at the spot) \\\hline
-        t & Place the float at the \emph{top} of the page \\\hline
-        b & Place the float at the \emph{bottom} of the page \\\hline
-        p & Put on a special \emph{page} for floats \\\hline
-        ! & Override internal parameters LaTeX uses for\\
-         & determining "good" float positions \\\hline
-        H & Places the float at precisely the location in the LaTeX code.\\
-         & Requires the \texttt{float} package, i.e., \texttt{usepackage{float}} \\\hline
-    \end{tabular}
-    \caption{Floating object placement identifier}
-    \label{tab:float_placement_identifier}
-\end{table}
-
-\section{Generating an Image using circuitikz}
-
-\begin{figure} [H]
-    \centering
-    \begin{circuitikz} [american voltages, american currents, scale=0.8]
-        \draw [thick]
-            (0,0) node[op amp] (opamp) {}
-            (-1.5,0.625) -- (-2.5,0.625) -- (-2.5,2) to[R,l=$1\,M\Omega$] (2,2) -- (2,0) -- (1.5,0)
-            (-2.5,2) to [R,*-,l_=$100\,k\Omega$] (-5.5,2) node[ground]{}
-            (-1.5,-0.625) to[short,-o] (-2.5,-0.625) node[label={left:$v_i$}]{}
-            (2,0) to[short,*-o] (3,0) node[label={right:$v_o$}]{}
-            
-        ;
-    \end{circuitikz}
-    \caption{This is an operational amplifier circuit}
-    \label{fig:op_amp}
-\end{figure}
-
-Figure \ref{fig:op_amp} is an example of an image generated through the TikZ package of LaTeX. Specifically, it uses the CircuiTikZ package which is specialized for circuit diagrams. It is by no means limited to circuits as block diagrams can also be generated using the said package \cite{circuitikz_howto,tikz_howto}. Just consult the circuitikz and tikz manuals on how to use the package.
-
-\section{Generating a Table}
-
-The code below is used to make table \ref{tab:AM_comparison}. The \texttt{tabular} command is used to generate the table. The command \texttt{hline} generates the \emph{horizontal lines} between rows. The lines between columns are generated automatically.
+This section describes the tensor dimensions and their labels, as shown in Table~\ref{tab:tensor-dimensions}.
 
 \begin{table}[H]
     \centering
+    \begin{tabular}{|c|L{5.15in}|}
+        \hline
+        \textbf{Tensor} &
+        \textbf{Dimensions} \\\hline
+        Input &
+        Batch size (N), input channels (C), input height (H), input width (W) \\\hline
+        Kernel &
+        Number of filters (K), channels per filter (C), kernel height (R), kernel width (S) \\\hline
+        Output &
+        Batch size (N), output channels (K), output height (P), output width (Q) \\\hline
+    \end{tabular}
+    \caption{Tensor dimension labeling conventions}
+    \label{tab:tensor-dimensions}
+\end{table}
+
+\section{Implementations}\label{sec:Implementations}
+
+This section describes the lowering methods and architectures, including their common
+configurations and tiling loop.
+
+\subsection{Lowering Methods}
+
+Figures~\ref{fig:nchw-lowering} and~\ref{fig:nhwc-lowering} show the two implicit im2col lowering
+methods as described by Zhou et al.~\cite{zhou2021implicit}.
+
+\begin{samepage}
+\subsubsection{NCHW}
+
+Each row in the lowered input matrix is a convolution window for one output position. In each row,
+the height and width dimensions are contiguous. Meanwhile, each column of the lowered kernel matrix
+is a flattened filter with filter height and width contiguous.
+
+\nopagebreak
+\begin{figure} [H]
+    \centering
+    \includegraphics[width=\linewidth]{figures/methodology/nchw-lowering.pdf}
+    \caption{NCHW lowering}
+    \label{fig:nchw-lowering}
+\end{figure}
+\end{samepage}
+
+\begin{samepage}
+\subsubsection{NHWC}
+
+NHWC uses the same lowered matrix as NCHW with its columns reordered such that the input channels
+are contiguous. The rows of the lowered kernel matrix are also rearranged accordingly.
+
+\nopagebreak
+\begin{figure} [H]
+    \centering
+    \includegraphics[width=\linewidth]{figures/methodology/nhwc-lowering.pdf}
+    \caption{NHWC lowering}
+    \label{fig:nhwc-lowering}
+\end{figure}
+\end{samepage}
+
+\pagebreak[0]
+\begin{samepage}
+\subsection{Architectures}
+
+\subsubsection{Common Configurations}
+
+Table~\ref{tab:common-configurations} lists the settings identical in each paired comparison
+between the two architectures.
+
+\nopagebreak
+\begin{table}[H]
+    \centering
+    \ssp % Restore the class single spacing after array redefines tabular.
+    \begin{tabular}{|L{1.45in}|L{4.55in}|}
+        \hline
+        \textbf{Parameter} &
+        \textbf{Setting} \\\hline
+        External memory tensor order &
+        NCHW\textsuperscript{a} inputs; KCRS weights; NKPQ outputs \\\hline
+        Data types &
+        Signed INT8 inputs and weights, signed INT32 accumulations \\\hline
+        Dataflow &
+        Weight-stationary \\\hline
+        On-chip memory &
+        Identical; 1:1:4 split between input, kernel, and output SRAMs \\\hline
+        Systolic array size &
+        Identical \\\hline
+        Output-write path &
+        INT32 accumulation \(\to\) add INT32 bias \(\to\) requantization (multiply, shift, round, INT8
+            saturation) \(\to\) ReLU. Bias addition, requantization, and ReLU are applied when enabled. \\\hline
+        Layer sequencing &
+        Fetches layer descriptors\textsuperscript{b} sequentially \\\hline
+        Tiling method &
+        Same tile traversal order \\\hline
+    \end{tabular}
+    \caption{Common configurations}
+    \label{tab:common-configurations}
+    \par\smallskip
+    \parbox{.97\linewidth}{%
+        \ssp\footnotesize
+        \hangindent=1em
+        \noindent\makebox[1em][l]{\textsuperscript{a}}%
+        The difference in NCHW and NHWC is seen in the systolic array feeding and on-chip mapping\par
+        \hangindent=1em
+        \noindent\makebox[1em][l]{\textsuperscript{b}}%
+        Layer descriptors are fetched from and stored in DDR memory. Layer descriptors contain the
+        following information needed per layer: layer dimensions, stride, padding, dilation,
+        input/weight/output base addresses, output-write settings, a last flag indicating the current
+        layer is the last layer\par
+    }
+\end{table}
+\end{samepage}
+
+\subsubsection{Tiling Loop}
+
+Both architectures use the same output tile traversal order.
+
+\begin{quote}
+% Use the template's compact single-spaced font for the tiling loop.
+\AddToHookNext{env/verbatim/begin}{\let\ssp\scriptsizessp}
+\begin{verbatim}
+for each output image:
+  for each output-channel block:
+    for each output row:
+      for each horizontal output tile:
+        for each input-channel block:
+          load the required input patch and corresponding weights
+          convolve the input patch with the weights via the systolic array
+          accumulate partial sums for the output tile
+        apply enabled output-write settings
+        store the output tile
+\end{verbatim}
+\end{quote}
+
+The tile size limits are described in Table~\ref{tab:tile-size-limits}.
+
+\begin{table}[H]
+    \centering
+    \ssp
     \begin{tabular}{|c|c|}
         \hline
-        \textbf{Modulation Type} & Description \\\hline
-        Full AM & Loren ipsum dolor... \\\hline
-        DSB-SC & Loren ipsum dolor... \\\hline
-        SSB & Loren ipsum dolor... \\\hline
-        VSB & Loren ipsum dolor... \\\hline
-        VSB+C & Loren ipsum dolor... \\\hline
+        \textbf{Tile dimension} &
+        \textbf{Limit} \\\hline
+        Output-channel block &
+        Number of PE columns \\\hline
+        Output rows &
+        One row per tile \\\hline
+        Tile width &
+        Input and output SRAM capacities \\\hline
+        Input-channel block size &
+        Input and weight SRAM capacities; number of PE rows \\\hline
     \end{tabular}
-    \caption{Summary of Amplitude Modulation Schemes}
-    \label{tab:AM_comparison}
-\end{table}{}
+    \caption{Tile size limits}
+    \label{tab:tile-size-limits}
+\end{table}
 
-\section{Making a Citation}
+\begin{samepage}
+\subsubsection{NCHW}
 
-The \texttt{cite} command is used to make citations that are taken from \texttt{bibfile.bib} seen in the files of the LaTeX manuscript. An online manual can be used to check the supported formats of the IEEE format bibliography \cite{bibtex_howto}. If a citation is taken from the IEEEXplore Digital Library, the BibTeX format can be easily downloaded as shown in figures \ref{fig:IEEEXplore_citation} and \ref{fig:IEEEXplore_BibTeX}. The citation will automatically appear in the bibliography section of the document \cite{quitevis_ambatali}.
+Figure~\ref{fig:nchw-architecture} describes the NCHW accelerator’s architecture. DDR memory
+will hold the layer descriptors and tensors, and the DMA engine will move data between DDR and the
+accelerator. The topmost modules’ jobs are described in Figure~\ref{fig:nchw-architecture}.
+The \texttt{conv\_core} module contains the systolic array, the banked SRAMs, the weight loader, the activation feeder, address
+generator, and output accumulators. For each output position, the address generator computes the
+bank and word address needed to fetch the input activation required per PE row. The activation
+feeder contains the bank service logic to handle bank conflicts and the crossbar to route data from
+the banks to the two activation vector slots. These slots are pipelined such that one is filled
+while the other feeds the systolic array. These slots are to lessen stalls from bank conflicts and
+retries.
 
+\nopagebreak
 \begin{figure} [H]
     \centering
-    \includegraphics[scale=0.5]{figures/download_citations.png}
-    \caption{IEEEXplore Article Page}
-    \label{fig:IEEEXplore_citation}
+    \includegraphics[width=.79\linewidth]{figures/methodology/nchw-architecture.pdf}
+    \caption{NCHW accelerator}
+    \label{fig:nchw-architecture}
 \end{figure}
+\end{samepage}
 
+\begin{samepage}
+Figure~\ref{fig:nchw-array} shows how the NCHW accelerator would execute the convolution in
+Figure~\ref{fig:nchw-lowering}. In the systolic array, the weights of the first pass are loaded. A
+second pass is required to handle the last two rows of the lowered kernel matrix. An output channel
+is dedicated to each PE column. In the input SRAM, we see the input activations needed for the first
+and second rows of the lowered input matrix. These contribute to the output-channel block’s first
+output row. They are also ordered in a way that reduces bank conflicts, a technique discussed in
+Zhou et al.~\cite{zhou2021implicit}. Lastly, we see the vector slots: slot 1 has the input
+activations for the output position 1A of the output row loaded while slot 2 has the input
+activations for output position 1B.
+
+\nopagebreak
 \begin{figure} [H]
     \centering
-    \includegraphics{figures/download_bibtex.png}
-    \caption{IEEEXplore Download BibTeX}
-    \label{fig:IEEEXplore_BibTeX}
+    \includegraphics[width=\linewidth]{figures/methodology/nchw-array.pdf}
+    \caption{NCHW SRAM and systolic array}
+    \label{fig:nchw-array}
 \end{figure}
+\end{samepage}
+
+\begin{samepage}
+\subsubsection{NHWC}
+
+Figure~\ref{fig:nhwc-architecture} describes the NHWC accelerator’s architecture. The DDR
+memory and DMA engine function the same way as described in NCHW. The module \texttt{conv\_core} has
+the same main blocks, with differences in the activation feeder and the address generator. The
+activation feeder is simpler, no longer needing the bank service logic, crossbar, and activation
+vector slots due to how NHWC feeds the input feature map, dedicating one input channel per PE row.
+
+\nopagebreak
+\begin{figure} [H]
+    \centering
+    \includegraphics[width=.79\linewidth]{figures/methodology/nhwc-architecture.pdf}
+    \caption{NHWC accelerator}
+    \label{fig:nhwc-architecture}
+\end{figure}
+\end{samepage}
+
+\begin{samepage}
+Figure~\ref{fig:nhwc-array} shows how the first tap of the convolution in
+Figure~\ref{fig:nhwc-lowering} maps onto the systolic array and input SRAMs. In the systolic
+array, the first tap’s weights are loaded. The next
+tap would be the next kernel position across all filters, labeled 1B in the lowered kernel matrix.
+Like in NCHW, an output channel is dedicated per PE column. Each input channel has its own PE row,
+meaning input elements do not jump between PE rows, which is why there is no need for the crossbar,
+bank service logic, and two activation vector slots.
+
+\nopagebreak
+\begin{figure} [H]
+    \centering
+    \includegraphics[width=\linewidth]{figures/methodology/nhwc-array.pdf}
+    \caption{NHWC SRAM and systolic array}
+    \label{fig:nhwc-array}
+\end{figure}
+\end{samepage}
+
+\section{Implementation on the Nexys Video Board}
+
+This section describes the board build and DDR setup, the clocks to test, and test automation.
+
+\subsection{Board Build and DDR}
+
+Vivado 2026.1 will be used and the Nexys Video Artix-7 will be targeted. Its onboard DDR3 memory
+will be used. The same DDR controller settings and memory layout will be used across paired
+comparisons to ensure fairness. Fit, timing, and correctness failures will be recorded.
+
+\subsection{Clocks to Test}
+
+The sweeps and model benchmarks will be run on both architectures at a common clock of 20~MHz and
+each architecture’s highest verified clock. The highest verified clock will be the highest tested
+clock that meets routed timing and passes board correctness checks.
+
+\pagebreak[0]
+\begin{samepage}
+We will estimate the maximum frequency in MHz from post-route timing using
+\eqref{eq:max-frequency}~\cite{amd2026frequency}.
+\begin{equation}
+  F_{\mathrm{max}} = \frac{1000}{T - \mathrm{WNS}},
+  \label{eq:max-frequency}
+\end{equation}
+where \(T\) is the target clock period and \(\mathrm{WNS}\) is the worst negative slack, both in ns.
+\par
+\end{samepage}
+
+\subsection{Test Automation}
+
+The host script will program the FPGA, queue the sweep and model runs, save timing results,
+counters, and power traces. FPGA GPIO signals will be used to mark the start and end of each
+measurement window.
+
+\section{Sweeps}
+
+This section describes the layer-dimension sweeps and hardware configuration sweeps that will be done
+on both architectures. The same randomly-generated tensors will be tested to ensure fairness in
+comparison. We will save the input and kernel tensors for each case and record the random seed
+used to generate them. All cases have padding at 0, dilation at 1, and stride at 1. The split
+of 1:1:4 between the input, kernel, and output SRAMs in Table~\ref{tab:common-configurations} will also apply.
+
+\subsection{Layer Dimensions Sweep}
+
+For the sweeps in Table~\ref{tab:layer-sweeps}, the hardware configuration will be kept constant
+at a 10~×~10 systolic array and 15~KiB of on-chip memory.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|C{1.38in}|C{1.12in}|C{1.15in}|L{2.05in}|}
+        \hline
+        \textbf{Sweep} &
+        \textbf{Input size} &
+        \textbf{Kernel size} &
+        \textbf{Input \(\to\) output channels} \\\hline
+        input-channel sweep &
+        32~×~32 &
+        3~×~3 &
+        input-channels: 1–32; \newline output channels: 3 and 10 \\\hline
+        output-channel sweep &
+        32~×~32 &
+        3~×~3 &
+        output-channels: 1–32; \newline input channels: 3 and 10 \\\hline
+        spatial-size sweep &
+        8~×~8, 16~×~16, 32~×~32 &
+        3~×~3 &
+        3 \(\to\) 3, 3 \(\to\) 10,\newline 10 \(\to\) 3, 10 \(\to\) 10 \\\hline
+        kernel size sweep &
+        32~×~32 &
+        1~×~1, 3~×~3, 5~×~5, 7~×~7 &
+        3 \(\to\) 3, 3 \(\to\) 10,\newline 10 \(\to\) 3, 10 \(\to\) 10 \\\hline
+    \end{tabular}
+    \caption{Layer dimensions sweep}
+    \label{tab:layer-sweeps}
+\end{table}
+
+\subsection{Hardware Configuration Sweep}
+
+All permutations in Table~\ref{tab:hardware-sweep} will be tested. The kernel size will be held constant at
+3~×~3.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|c|c|c|C{1.47in}|}
+        \hline
+        \textbf{Input size} &
+        \textbf{Array sizes} &
+        \textbf{On-chip memory} &
+        \textbf{Input \(\to\) output channels} \\\hline
+        8~×~8, 32~×~32 &
+        8~×~8, 10~×~10, 16~×~16 &
+        7.5, 15, 30~KiB &
+        3 \(\to\) 16\newline 3 \(\to\) 64\newline 64 \(\to\) 16\newline 64 \(\to\) 64 \\\hline
+    \end{tabular}
+    \caption{Hardware configuration sweep}
+    \label{tab:hardware-sweep}
+\end{table}
+
+\subsection{Supporting Decisions for Sweep Choices}
+
+\subsubsection{Input/Output Channels}
+
+Since PE array utilization is sensitive to the number of input/output channels, it’s given the
+finest sweep. This sweep will show us where each architecture leads in power, energy, latency, and cycle
+count.
+
+\subsubsection{Kernel Size and Spatial Size}
+
+These will be varied at the chosen input and output channel counts to see how kernel and spatial
+size affect performance at high/low input/output channel counts.
+
+\subsubsection{Systolic Array Size and SRAM Sweep}
+
+Similar to how SCALE-Sim~\cite{samajdar2020scalesim} studied varying array size and SRAM capacity,
+we will vary these parameters to see how they may affect cycle count and DDR traffic on both
+architectures given the same layer.
+
+\subsection{Total Cases}
+
+Summing the cases from Tables~\ref{tab:layer-sweeps} and~\ref{tab:hardware-sweep} and counting
+overlapping cases once, we get 215 cases per architecture, making 430 cases. Then, with two
+clock conditions to test on, we get up to 860 board cases.
+
+\section{Model Benchmarks}\label{sec:ModelBenchmarks}
+
+This section describes the benchmarks that will be done on two models, MNIST CNN and All-CNN-C
+on CIFAR-10, to test how the two architectures’ performance tradeoffs carry over to actual networks.
+Tests will be run on the same hardware configuration of a 10~×~10 systolic array with 15~KiB
+on-chip memory. Training and calibration of the networks will be done via Keras on Python.
+
+\subsection{Network Details}
+
+\subsubsection{MNIST}
+
+Table~\ref{tab:mnist-network} summarizes the network. This is based on a University of Florida
+example~\cite{ufMnist}. The MNIST network classifies a 28~×~28 grayscale image of a white digit on a
+black background.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|C{.65in}|c|c|c|c|c|C{.67in}|}
+        \hline
+        \textbf{Layer} &
+        \textbf{Input (NCHW)} &
+        \textbf{Kernel (KCRS)} &
+        \textbf{Output (NKPQ)} &
+        \textbf{Stride} &
+        \textbf{Pad} &
+        \textbf{Nonlinear func} \\\hline
+        Conv1 &
+        1 × 1 × 28 × 28 &
+        16 × 1 × 8 × 8 &
+        1 × 16 × 11 × 11 &
+        2 &
+        0 &
+        ReLU \\\hline
+        Conv2 &
+        1 × 16 × 11 × 11 &
+        8 × 16 × 5 × 5 &
+        1 × 8 × 4 × 4 &
+        2 &
+        0 &
+        ReLU \\\hline
+        Flatten\textsuperscript{a} &
+        1 × 8 × 4 × 4 &
+        — &
+        1 × 128 × 1 × 1 &
+        — &
+        — &
+ \\\hline
+        Dense32 &
+        1 × 128 × 1 × 1 &
+        32 × 128 × 1 × 1 &
+        1 × 32 × 1 × 1 &
+        1 &
+        0 &
+        ReLU \\\hline
+        Dense10 &
+        1 × 32 × 1 × 1 &
+        10 × 32 × 1 × 1 &
+        1 × 10 × 1 × 1 &
+        1 &
+        0 &
+        Argmax \\\hline
+    \end{tabular}
+    \caption{MNIST CNN network}
+    \label{tab:mnist-network}
+    \par\smallskip
+    \parbox{.97\linewidth}{%
+        \ssp\footnotesize
+        \hangindent=1em
+        \noindent\makebox[1em][l]{\textsuperscript{a}}%
+        Only explicitly defined during the Keras training process. In the accelerator, CONV2’s output
+        will be treated as Dense32’s input directly\par
+    }
+\end{table}
+
+The dense or fully-connected layers will be mapped to a convolution as described in
+Abdelfattah et al~\cite{abdelfattah2018dla}. The flattened input is treated as the channels at one spatial
+position, with each output neuron computed by a 1~×~1 filter that spans all input channels.
+
+\pagebreak[0]
+\begin{samepage}
+\subsubsection{All-CNN-C for CIFAR-10}
+
+Table~\ref{tab:all-cnn-c-network} summarizes the network. This is based on Springenberg et al.’s section
+on All-CNN-C~\cite{springenberg2015allcnn}. CIFAR-10 maps a 32~×~32 RGB image into ten classes: airplane,
+automobile, bird, cat, deer, dog, frog, horse, ship, truck~\cite{krizhevskyCifar}.
+
+\nopagebreak
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|C{.65in}|c|c|c|c|c|C{.67in}|}
+        \hline
+        \textbf{Layer} &
+        \textbf{Input (NCHW)} &
+        \textbf{Kernel (KCRS)} &
+        \textbf{Output (NKPQ)} &
+        \textbf{Stride} &
+        \textbf{Pad} &
+        \textbf{Nonlinear func} \\\hline
+        Conv1 &
+        1 × 3 × 32 × 32 &
+        96 × 3 × 3 × 3 &
+        1 × 96 × 32 × 32 &
+        1 &
+        1 &
+        ReLU \\\hline
+        Conv2 &
+        1 × 96 × 32 × 32 &
+        96 × 96 × 3 × 3 &
+        1 × 96 × 32 × 32 &
+        1 &
+        1 &
+        ReLU \\\hline
+        Conv3 &
+        1 × 96 × 32 × 32 &
+        96 × 96 × 3 × 3 &
+        1 × 96 × 16 × 16 &
+        2 &
+        1 &
+        ReLU \\\hline
+        Conv4 &
+        1 × 96 × 16 × 16 &
+        192 × 96 × 3 × 3 &
+        1 × 192 × 16 × 16 &
+        1 &
+        1 &
+        ReLU \\\hline
+        Conv5 &
+        1 × 192 × 16 × 16 &
+        192 × 192 × 3 × 3 &
+        1 × 192 × 16 × 16 &
+        1 &
+        1 &
+        ReLU \\\hline
+        Conv6 &
+        1 × 192 × 16 × 16 &
+        192 × 192 × 3 × 3 &
+        1 × 192 × 8 × 8 &
+        2 &
+        1 &
+        ReLU \\\hline
+        Conv7 &
+        1 × 192 × 8 × 8 &
+        192 × 192 × 3 × 3 &
+        1 × 192 × 6 × 6 &
+        1 &
+        0 &
+        ReLU \\\hline
+        Conv8 &
+        1 × 192 × 6 × 6 &
+        192 × 192 × 1 × 1 &
+        1 × 192 × 6 × 6 &
+        1 &
+        0 &
+        ReLU \\\hline
+        Conv9 &
+        1 × 192 × 6 × 6 &
+        10 × 192 × 1 × 1 &
+        1 × 10 × 6 × 6 &
+        1 &
+        0 &
+        ReLU \\\hline
+        Global average pooling &
+        1 × 10 × 6 × 6 &
+        — &
+        1 × 10 × 1 × 1 &
+        — &
+        — &
+        Argmax \\\hline
+    \end{tabular}
+    \caption{All-CNN-C network}
+    \label{tab:all-cnn-c-network}
+\end{table}
+\end{samepage}
+
+The global average pooling layer in the end will be mapped to a convolution by treating
+Conv9’s 1~×~10~×~6~×~6 output as a 10~×~1~×~6~×~6 input, then convolving it with a
+1~×~1~×~6~×~6 filter filled with ones at stride 1, dilation 1, and zero padding. The output will
+then be 10~×~1~×~1~×~1, with one INT32 sum per class. We will take the argmax of these sums. This method
+adapts Abdelfattah et al.’s approach~\cite{abdelfattah2018dla}.
+
+\pagebreak[0]
+\begin{samepage}
+\subsection{Training}
+
+Table~\ref{tab:training-settings} summarizes the training details for both models to be tested.
+
+\nopagebreak
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|L{1.25in}|L{1.82in}|L{2.85in}|}
+        \hline
+        \textbf{Training setting} &
+        \textbf{MNIST CNN} &
+        \textbf{All-CNN-C on CIFAR-10} \\\hline
+        Dataset source &
+        Keras~\cite{kerasMnist} &
+        Keras~\cite{kerasCifar10} \\\hline
+        Dataset allocation\newline (training / validation / test) &
+        48,000 / 12,000 / 10,000;\newline 0.2 validation
+            split~\cite{khan2024mnist,ridgeway2019recombination,luza2022radiation} &
+        45,000 / 5,000 / 10,000;\newline 500 images per class held out for
+            validation~\mbox{\cite[Appendix~A.5]{bingham2022parametric}} \\\hline
+        Preprocessing &
+        Scale pixel values to [0, 1] &
+        Global contrast normalization then ZCA whitening fitted on the training
+            images~\mbox{\cite[Sec.~5.2]{goodfellow2013maxout}} \\\hline
+        Data augmentation &
+        None &
+        Random horizontal flips and random translations of up to five pixels along each
+            axis~\mbox{\cite[Sec.~3.2.1]{springenberg2015allcnn}} \\\hline
+        Regularization &
+        None &
+        L2 regularization of 0.001 to weights;\newline 0.2 dropout probability on input, then 0.5 after
+            Conv 3 and Conv 6~\mbox{\cite[Sec.~3.2.1]{springenberg2015allcnn}} \\\hline
+        Optimizer &
+        Adam &
+        Stochastic gradient descent; momentum 0.9~\mbox{\cite[Sec.~3.2.1]{springenberg2015allcnn}} \\\hline
+        Batch size &
+        100~\cite{ufMnist} &
+        128~\mbox{\cite[Table~5]{bingham2023surrogate}} \\\hline
+        Learning rate and epochs &
+        40 epochs; Adam learning rate at 0.001~\cite{ufMnist} &
+        Test initial learning rates 0.01, 0.05, 0.1, 0.25; multiply by 0.1 after epochs 200, 250,
+            300;\newline 350 epochs total per learning rate~\mbox{\cite[Sec.~3.2.1]{springenberg2015allcnn}} \\\hline
+        Checkpoint selection &
+        Pick lowest validation loss &
+        Pick learning rate and checkpoint with lowest validation loss \\\hline
+    \end{tabular}
+    \caption{Training settings}
+    \label{tab:training-settings}
+\end{table}
+\end{samepage}
+
+Upon completion of training, each convolutional and dense layer will have learned weights and one
+bias per output channel.
+
+\subsection{Calibration, Quantization, and Exporting}
+
+The trained networks, which use floating-point data, will require calibration and quantization
+before they can be run in the two architectures.
+
+For calibration, we will run each trained floating-point model through inference on its training
+images to obtain the largest absolute values for the input and each intermediate output we quantize.
+We will find the largest absolute weight in each layer directly from the trained weights. We will
+divide these largest absolute values by 127 to get the input, weight, and output scales. When a layer’s output
+is used as the input to the next layer, a scaling factor is computed for that layer using
+Equation~\eqref{eq:requantization-scale}. The factor converts the accumulated result to the next layer’s input
+scale~\cite{jacob2018quantization}:
+
+\begin{equation}
+  \text{scaling factor} = \frac{\text{input scale} \times \text{weight scale}}{\text{output scale}}
+  \label{eq:requantization-scale}
+\end{equation}
+
+On export, we will convert the trained weights to INT8 by dividing them by their weight scale and
+rounding. We will also convert each bias to INT32 by dividing it by the bias scale (input scale x weight
+scale) and rounding. The computed scaling factors per layer will be approximated using an integer
+multiplier and a right shift as well, as shown in Equation~\eqref{eq:multiplier-shift}~\cite{jacob2018quantization}:
+
+\begin{equation}
+  \text{scaling factor} = 2^{-(\text{right shift})} \times \text{multiplier}
+  \label{eq:multiplier-shift}
+\end{equation}
+
+Both architectures will use the same exported weights, biases, and scales for each model.
+
+\subsection{Input Image Preparation}
+
+For each model, one test image will be selected, preprocessed, and saved for testing. We will
+record the test image used along with its index and label in the test set. For MNIST, the
+pixel values of the 28~×~28 grayscale image will be scaled to [0,1]. For All-CNN-C, we will apply global
+contrast normalization to its 32~×~32 RGB image, followed by a ZCA whitening transform fitted on the
+training images. Each preprocessed image will then be quantized to INT8 by dividing its values by
+the model’s input scale, rounding, and clipping to the quantized range. The same saved inputs will
+be used for both architectures and clock conditions.
+
+\section{Metrics and Paired Analysis}
+
+This section describes how we will measure the accuracy of the models, and the correctness,
+latency, PE utilization, cycle counts, and FPGA resource utilization of our architectures.
+
+\subsection{Correctness}
+
+The FPGA outputs of the sweeps and model benchmarks will be tested for an exact match against
+independent integer references generated via Python. These references will model the same data types and
+requantization on output-write described in Table~\ref{tab:common-configurations}
+
+\subsection{Model Accuracy}
+
+We will report the accuracy of each model on its full test set for both its floating-point and
+quantized versions. We will evaluate both versions in software, using the independent integer
+reference for the quantized version.
+
+\subsection{Latency Measurements}
+
+FPGA GPIO signals will be used to mark the start and end of the measurement windows mentioned.
+
+\subsubsection{Layer-Dimension and Hardware Configuration Sweeps}
+
+The measurement for each layer case will be from the layer descriptor acceptance to assertion of the
+accelerator’s layer done signal. For each case, architecture, and clock condition, we will run 50
+warm-ups followed by 2,500 timed runs~\cite{ji2026c2fdeploy}.
+
+\subsubsection{Model Benchmarks}
+
+The measurement will be from the first layer descriptor acceptance to the accelerator’s class-valid
+signal. The class-valid signal means argmax at the last layer has chosen a winning class. For each
+model, architecture, and clock condition, we will run 5 warm-ups followed by 50 timed runs on the
+same test image~\cite{ji2026c2fdeploy}.
+
+\subsubsection{Statistics to Report}
+
+We will report mean, standard deviation, and median across timed runs~\cite{ji2026c2fdeploy}
+
+\subsection{PE Utilization in Core Execution}
+
+PE utilization will be measured during core execution. The formula in
+Equation~\eqref{eq:pe-utilization} describes PE utilization.
+
+\begin{equation}
+  \text{PE utilization} = \frac{\text{useful MACs}}{\text{physical PEs} \times \text{total core execution cycles}}
+  \label{eq:pe-utilization}
+\end{equation}
+
+A multiply-and-accumulate (MAC) operation is considered useful if its input is within bounds (not a
+padding zero) and contributes to the output. We will report total useful MACs, useful MACs per
+full-layer cycle, and useful MACs per byte transferred in DDR.
+
+\subsection{Cycle Counts and Memory Traffic}
+
+For each layer, hardware counters will record cycle counts and the cycles spent in the following
+phases: planning, input loads, weight loads, bias loads, core execution cycles, output writes, and
+tile transitions. Inputs and weights are loaded from DDR memory to the SRAMs, while outputs are
+written from the output SRAM back to DDR memory. We will also include DDR wait cycles in phases
+where they occur and record them separately. We will track NCHW bank conflicts and retries
+separately. We will check that the phase counts sum to the total cycle count.
+
+We will also count the output tiles and bytes read from and written to DDR. For the accelerator’s
+input, weight, and output SRAM, we will measure reads, writes, and peak occupied bytes for each.
+
+\subsection{FPGA Resource Utilization}
+
+For each hardware configuration tested on the board, we will report the FPGA’s LUT, flip-flop, BRAM,
+and DSP usage.
+
+\subsection{Energy Measurement}
+
+Board energy will be measured with the same measurement windows used in latency. Voltage across the
+Nexys Video’s 12~V input and current into the board will be measured simultaneously. Their product
+will be integrated over the measurement window to get energy. We will also get mean active board
+power by dividing the energy by the length of the GPIO-marked window.
+
+\subsection{Paired Analysis}
+
+For every case, we will show the raw values, which mapping leads or ties in each metric, and the
+percentage change relative to NCHW. The formula describing percentage change is shown in
+Equation~\eqref{eq:percentage-change}.
+\begin{equation}
+  \text{Percentage change (\%)} = 100 \times
+  \frac{\text{NHWC value} - \text{NCHW value}}{\text{NCHW value}}.
+  \label{eq:percentage-change}
+\end{equation}
+
+A positive percentage change means the NHWC value is higher. If the NCHW value is zero, we will
+report the absolute difference in the metric’s original units.
+
+We will also compare cycle counts and latency at the common 20~MHz clock and at each build’s
+highest verified clock. We will favor lower cycles, latency, traffic, resource use, measured energy,
+and higher PE utilization. We will use the cycle phases, output tile counts, and stalls to explain
+the differences between NCHW and NHWC.
 
 \cleardoublepage{}
 
@@ -282,7 +977,22 @@ The \texttt{cite} command is used to make citations that are taken from \texttt{
 
 \chapter{Preliminary Findings\label{cha:Prelims}}
 
-This is an \emph{optional} chapter that reports on the feasibility of your project. You may be required by your adviser to have a preliminary work ready by the end of the semester.
+To validate the feasibility of the proposed architectures and verify end-to-end functionality correctness prior to full board-level parameter sweeps, both the NHWC and NCHW implicit im2col accelerators were implemented in Register-Transfer Level (RTL) targeting the Artix-7 XC7A200T FPGA on the Nexys Video board. Following the baseline hardware configuration in Section~\ref{sec:Implementations} and the benchmark configuration in Section~\ref{sec:ModelBenchmarks}, both designs were instantiated with a $10 \times 10$ weight-stationary systolic array and 15 KiB of on-chip SRAM partitioned in a 1:1:4 ratio across input, weight, and output buffers. Both architectures incorporate on-chip sequential layer-descriptor fetching from external memory as well as built-in post accumulation bias addition, integer requantization, and hardware ReLu activation clamping.
+
+\section{Model Quantization and RTL Functional Verification}
+\label{section:sec05_01}
+
+\section{Synthesis Resource Utilization and Maximum Operating Frequency}
+\label{section:sec05_02}
+
+\section{Execution Cycle Counts}
+\label{section:sec05_03}
+
+\section{Latency, Estimated Power, and Estimated Energy}
+\label{section:sec05_04}
+
+\section{Preliminary Trade-offs}
+\label{section:sec05_05}
 
 \cleardoublepage{}
 
