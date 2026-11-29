@@ -180,6 +180,30 @@ To capitalize on CNN weight reuse and minimize memory-access bottleneck, we plan
 \section{Data Layouts of Accelerators}
 \label{section:sec02_02}
 
+Beyond compute array organization, the way 4D convolutional tensors are arranged in on-chip memory critically affects memory bandwidth utilization, routing complexity, and end-to-end execution latency in neural network accelerators. HopScotch \cite{lee2025hopscotch} addresses this bottleneck by showing how tensor layout mismatches between consecutive neural network layers account for over half of the total execution cycles on systolic NPUs. Thus, the HopScotch framework is made for selecting data layouts across deep neural network layers at compile time using a beam-search solver that examines a set of strided cyclic formats, beyond NHWC and NCHW, and dynamically reorders the tensors between layers depending on which format is most efficient to use for each layer. However, HopScotch targets large NPU systems with massive PE arrays, large on-chip buffers, and multi-core vector processors which causes heavy architectural overhead which makes it unsuitable for direct hardware trade-offs between static data layouts such as NHWC and NCHW.
+
+Zhou et al. \cite{zhou2021implicit} examined how convolutional layers are lowered onto GEMM-based accelerators and how explicit im2col incurred execution time overhead due to severe memory footprint expansion from redundant data duplication. Consequently, they focused on the implicit im2col algorithm to eliminate the large matrix duplications, forming lowered feature maps on the fly as activations stream into the systolic array. They first examined a prior multi-banked implicit im2col architecture where the IFMap elements are distributed across heavily banked on-chip Static Random-Access Memory (SRAM) and routed to the appropriate PEs each cycle using a large crossbar interconnect to prevent bank conflicts as shown in figure ~\ref{fig:nchwzhou}.  This serves as the basis of our NCHW implementation.
+
+\begin{figure} [H]
+    \centering
+    \includegraphics[scale=0.5]{figures/nchwzhou.png}
+    \caption{Figure 3.a from Zhou et al. \cite{zhou2021implicit}}
+    \label{fig:nchwzhou}
+\end{figure}
+
+However, they showed that the large crossbar interconnect design scales poorly because the crossbar area and power grow quadratically with array size, while strided convolutions suffer throughput degradation when reduced GEMM tile latencies fail to hide SRAM filling times. To overcome the scalability and strided-convolution bottlenecks, Zhou et al. formed the crossbar-free im2col algorithm. By storing IFMaps in an NHWC memory layout where elements sharing the same spatial position across channels are packed as wide words into independent single-banked SRAM arrays, each spatial vector streams to a fixed PE row using skewed address generation rather than physical data crossbars as seen in figure ~\ref{fig:nhwczhou}. This serves as the basis of our NHWC implementation.
+
+\begin{figure} [H]
+    \centering
+    \includegraphics[scale=0.7]{figures/nhwczhou.png}
+    \caption{Figure 5 from Zhou et al. \cite{zhou2021implicit}}
+    \label{fig:nhwczhou}
+\end{figure}
+
+Although Zhou et al. established the microarchitectural basis for both implicit im2col approaches, their work primarily aimed to validate the crossbar-free NHWC algorithm rather than conduct a comprehensive comparison between NHWC and NCHW across diverse layer shapes, kernel sizes, and strides. Furthermore, their evaluation targeted large ASIC systolic arrays and GPU Tensor Cores, and did not examine the trade-offs in terms of BRAM banking, routing overhead, and hardware resource utilization.
+
+FEATHER  \cite{tong2024feather} is a reconfigurable neural network accelerator implemented on a Xilinx ZCU104 FPGA that dynamically switches between NHWC, NCHW and other tiled tensor data layouts at layer granularity. To avoid on-chip memory bank conflicts when transitioning between layers with different data layouts, FEATHER uses its spatial processing engine with a multi-stage butterfly reduction network that reorders output activations into the subsequent layer’s expected layout as input activations. During execution, the compute utilization and effective memory bandwidth considering bank conflicts are obtained to benchmark FEATHER against full-system accelerators such as Xilinx DPU, Gemmini, and Edge TPU, rather than isolating the direct impact of the data layouts such as NHWC and NCHW on the throughput and resource efficiency.
+
 \section{NHWC and NCHW Comparisons in CPUs/GPUs}
 \label{section:sec02_02}
 
