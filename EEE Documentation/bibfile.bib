@@ -366,3 +366,50 @@ month={Oct},}
   pages   = {1--26},
   doi     = {10.1145/3487922}
 }
+
+@article{deprado2020automated,
+  author  = {de Prado, Miguel and Mundy, Andrew and Saeed, Rabia and Denna, Maurizio and Pazos, Nuria and Benini, Luca},
+  title   = {Automated Design Space Exploration for Optimised Deployment of {DNN} on {Arm} {Cortex-A} {CPUs}},
+  journal = {IEEE Transactions on Computer-Aided Design of Integrated Circuits and Systems},
+  year    = {2021},
+  doi     = {10.1109/TCAD.2020.3046568},
+  url     = {https://arxiv.org/abs/2006.05181}
+}
+
+@article{dolz2023efficient,
+  author  = {Dolz, Manuel F. and Mart{\'i}nez, H{\'e}ctor and Castell{\'o}, Adri{\'a}n and Alonso-Jord{\'a}, Pedro and Quintana-Ort{\'i}, Enrique S.},
+  title   = {Efficient and Portable Winograd Convolutions for Multi-Core Processors},
+  journal = {The Journal of Supercomputing},
+  year    = {2023},
+  volume  = {79},
+  number  = {10},
+  pages   = {10589--10610},
+  doi     = {10.1007/s11227-023-05088-4}
+}
+
+@misc{fu2024high,
+  author        = {Fu, Xiang and Zhang, Xinpeng and Ma, Jixiang and Zhao, Peng and Lu, Shuai and Liu, Xu T.},
+  title         = {High Performance Im2win and Direct Convolutions Using Three Tensor Layouts on {SIMD} Architectures},
+  year          = {2024},
+  eprint        = {2408.00278},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LG},
+  doi           = {10.48550/arXiv.2408.00278},
+  url           = {https://arxiv.org/abs/2408.00278}
+}
+
+@article{https://doi.org/10.1002/cpe.70835,
+author = {Wei, Hui and Liu, Enjie and Zhao, Youbing and Liu, Baiyu and Li, Dayou and Xiong, Jinquan and Zhang, Chuan and Wei, Yongqiang and Xu, Zhaoxing},
+title = {High-Performance GPU Techniques for 2D Convolution Operators in Deep Neural Networks},
+journal = {Concurrency and Computation: Practice and Experience},
+volume = {38},
+number = {14},
+pages = {e70835},
+keywords = {deep convolutional neural networks, GPU, parallel processing},
+doi = {https://doi.org/10.1002/cpe.70835},
+url = {https://onlinelibrary.wiley.com/doi/abs/10.1002/cpe.70835},
+eprint = {https://onlinelibrary.wiley.com/doi/pdf/10.1002/cpe.70835},
+abstract = {ABSTRACT This paper presents an optimized implementation of Winograd non-fused convolution. Our optimizations include both application-independent and Winograd-specific software techniques, such as a specialized interface-kernel data format (tile-united CNHW layout) to enhance memory access efficiency; warp specialization and double-buffered prefetching to effectively exploit computational resources and memory bandwidth; and the use of shuffle instructions to conserve hardware resources. We propose a GPU-based Multi-Modal Parallelism Method for 2D Winograd non-fused convolution and provide a supplementary explanation of Winograd's tile extraction, which reduces memory usage and computation. The proposed techniques were evaluated at the kernel level in two environments (ENV1–GTX 980 GPU, CUDA 9.2, cuDNN 7.6.4; ENV2–GTX 1650Ti GPU, CUDA 10.2, cuDNN 8.2.0) using a wide range of CNN layer benchmark-compliant parameters. Compared with the state-of-the-art Winograd non-fused convolution in cuDNN, our implementation achieves speedups of 1.64× and 1.28× for the two environments, respectively.},
+year = {2026}
+}
+
