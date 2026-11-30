@@ -204,12 +204,24 @@ Although Zhou et al. established the microarchitectural basis for both implicit 
 
 FEATHER  \cite{tong2024feather} is a reconfigurable neural network accelerator implemented on a Xilinx ZCU104 FPGA that dynamically switches between NHWC, NCHW and other tiled tensor data layouts at layer granularity. To avoid on-chip memory bank conflicts when transitioning between layers with different data layouts, FEATHER uses its spatial processing engine with a multi-stage butterfly reduction network that reorders output activations into the subsequent layer’s expected layout as input activations. During execution, the compute utilization and effective memory bandwidth considering bank conflicts are obtained to benchmark FEATHER against full-system accelerators such as Xilinx DPU, Gemmini, and Edge TPU, rather than isolating the direct impact of the data layouts such as NHWC and NCHW on the throughput and resource efficiency.
 
+Wang and Zhao \cite{wang2025improved}, in An Improved Strategy for Data Layout in Convolution Operations on FPGA-Based Multi-Memory Accelerators, proposed an optimized DDR address mapping strategy for FPGA-based CNN accelerators to reduce memory row conflicts. The authors evaluated this on YOLOv2, VGG16, and AlexNet using a Xilinx KCU1500 FPGA. Their approach achieved up to 21% fewer row conflicts and 17% higher throughput. Although the study discusses both NCHW and NHWC access patterns, its implementation primarily focuses on optimizing NCHW, highlighting the importance of memory organization in accelerator performance.
+
+Similarly, SpykSim \cite{zhao2025spyksim} evaluated three feature-map layouts they defined: channel-first (CHW), channel-last (HWC), and channel-middle (HCW). Figure 2.3 shows the comparison of DRAM storage orders for 3D feature maps under the three layout strategies. (a) CHW, (b) HWC and (c) HCW. Using DRAMsim3, the study analyzed their effects on DRAM access efficiency and found that HCW achieved the fewest DRAM accesses with an output-stationary dataflow. It also introduced multi-bank input buffering with ping-pong scheduling to improve data reuse. These findings demonstrate the relationship between data layout, memory efficiency, and accelerator dataflow, although the study focuses on spiking CNNs rather than weight-stationary FPGA accelerators.
+
+\begin{figure} [H]
+    \centering
+    \includegraphics[scale=0.25]{figures/dramstorageorders.png}
+    \caption{Figure 4 from Zhang et al. \cite{zhao2025spyksim}}
+    \label{fig:dramstorageorders}
+\end{figure}
+
+Rieber et al. \cite{rieber2022joint} investigated the effects of data layout on convolution performance using the Versatile Tensor Accelerator (VTA). The study compared an NCHW-based reference implementation with a generated NHWC implementation, including the overhead of tensor packing and unpacking required for layout transformation. Its evaluation showed that NHWC generally achieved better performance across the tested convolution layers, outperforming the NCHW reference in all but four cases. The authors also observed that the performance advantage was more pronounced in layers with larger channel dimensions, highlighting how data layout and transformation overhead can influence accelerator performance.
+
 \section{NHWC and NCHW Comparisons in CPUs/GPUs}
 \label{section:sec02_03}
 
+
 \cleardoublepage{}
-
-
 
 
 \chapter{Problem Statement and Objectives \label{cha:ProbStatement}}
