@@ -872,14 +872,14 @@ Table~\ref{tab:training-settings} summarizes the training details for both model
         Stochastic gradient descent; momentum 0.9~\mbox{\cite[Sec.~3.2.1]{springenberg2015allcnn}} \\\hline
         Batch size &
         100~\cite{ufMnist} &
-        128~\mbox{\cite[Table~5]{bingham2023surrogate}} \\\hline
+        32, 64, 128~\mbox{\cite[Table~5]{bingham2023surrogate}}, 256 \\\hline
         Learning rate and epochs &
         40 epochs; Adam learning rate at 0.001~\cite{ufMnist} &
         Test initial learning rates 0.01, 0.05, 0.1, 0.25; multiply by 0.1 after epochs 200, 250,
             300;\newline 350 epochs total per learning rate~\mbox{\cite[Sec.~3.2.1]{springenberg2015allcnn}} \\\hline
         Checkpoint selection &
         Pick lowest validation loss &
-        Pick learning rate and checkpoint with lowest validation loss \\\hline
+        Pick the learning rate and batch size with lowest validation loss \\\hline
     \end{tabular}
     \caption{Training settings}
     \label{tab:training-settings}
