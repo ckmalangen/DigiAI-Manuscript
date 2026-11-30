@@ -1218,7 +1218,7 @@ From Table~\ref{tab:energy_mnist}, NCHW consumes 27.85\% less estimated total en
 \label{tab:energy_mnist}
 \end{table}
 
-\section{Summary of Trade-offs}
+\section{Summary of Findings}
 \label{section:sec05_05}
 The preliminary evaluation confirms the functional correctness and hardware feasibility of both implicit im2col accelerator architectures on the Artix-7 XC7A200T FPGA. Across post-synthesis and RTL simulation metrics, trade-offs can be seen between the two memory layouts. NHWC achieves markedly higher hardware efficiency due to its simpler fixed-channel row mapping, and outperforms NCHW in cycle count on channel-heavy $1 \times 1$ dense layers. Conversely, NCHW leverages spatial unrolling across all PE rows to substantially accelerate spatially dominated convolutional layers with low input-channel depth, amortizing its higher resource and planning overhead to use fewer whole-model cycles as well as lower end-to-end latency and estimated energy under both the 20 MHz common clock and each architecture's respective estimated $F_{\max}$.
 
