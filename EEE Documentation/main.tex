@@ -155,7 +155,7 @@ While standard or explicit im2col simplifies the convolutions into GEMM, it requ
 
 \section{Research Gaps}
 \label{section:sec01_04}
-Since implicit im2col relies on real-time address calculation rather than physical data duplication, the underlying memory layout of the 4D tensor regulates memory accesses, bank conflicts, and AGU complexity.  Two of the most notable layouts are NHWC (Batch, Height, Width, Channel), which groups all channels of the same pixel together in memory, and NCHW (Batch, Channel, Height, Width), which groups pixels of the same channel together \cite{apxmlMemoryLayout}. While existing studies have examined the comparisons of NHWC and NCHW layouts across various CNN architectures, how they behave within FPGA-based weight-stationary systolic arrays utilizing implicit im2col remains largely uncharacterized. To bridge this gap, this study aims to conduct a systematic evaluation of NHWC- and NCHW-based implicit im2col architectures across varying layer dimensions, systolic array sizes, and on-chip memory capacities to analyze their trade-offs in execution performance, PE utilization, FPGA resource utilization, memory efficiency, and energy consumption. Both implementations use the same ordering of tensors in DDR memory: NCHW inputs, KCRS kernels, and NKPQ outputs. The mappings differ in how inputs are organized in on-chip SRAM and how inputs and weights are fed to the systolic array.
+Since implicit im2col relies on real-time address calculation rather than physical data duplication, the underlying memory layout of the 4D tensor regulates memory accesses, bank conflicts, and AGU complexity.  Two of the most notable layouts are NHWC (Batch, Height, Width, Channel), which groups all channels of the same pixel together in memory, and NCHW (Batch, Channel, Height, Width), which groups pixels of the same channel together \cite{apxmlMemoryLayout}. While existing studies have examined the comparisons of NHWC and NCHW layouts across various CNN architectures, how they behave within FPGA-based weight-stationary systolic arrays utilizing implicit im2col remains largely uncharacterized. To bridge this gap, this study aims to conduct a systematic evaluation of NHWC- and NCHW-based implicit im2col architectures across varying layer dimensions, systolic array sizes, and on-chip memory capacities to analyze their trade-offs in execution performance, PE utilization, FPGA resource utilization, memory efficiency, and energy consumption. Both implementations use the same ordering of tensors in Double Data Rate (DDR) memory: NCHW inputs, KCRS kernels, and NKPQ outputs. The mappings differ in how inputs are organized in on-chip SRAM and how inputs and weights are fed to the systolic array.
 
 
 \cleardoublepage{}
@@ -200,7 +200,7 @@ However, they showed that the large crossbar interconnect design scales poorly b
     \label{fig:nhwczhou}
 \end{figure}
 
-Although Zhou et al. established the microarchitectural basis for both implicit im2col approaches, their work primarily aimed to validate the crossbar-free NHWC algorithm rather than conduct a comprehensive comparison between NHWC and NCHW across diverse layer shapes, kernel sizes, and strides. Furthermore, their evaluation targeted large ASIC systolic arrays and GPU Tensor Cores, and did not examine the trade-offs in terms of BRAM banking, routing overhead, and hardware resource utilization.
+Although Zhou et al. established the microarchitectural basis for both implicit im2col approaches, their work primarily aimed to validate the crossbar-free NHWC algorithm rather than conduct a comprehensive comparison between NHWC and NCHW across diverse layer shapes, kernel sizes, and strides. Furthermore, their evaluation targeted large ASIC systolic arrays and GPU Tensor Cores, and did not examine the trade-offs in terms of Block Random Access Memory (BRAM) banking, routing overhead, and hardware resource utilization.
 
 FEATHER  \cite{tong2024feather} is a reconfigurable neural network accelerator implemented on a Xilinx ZCU104 FPGA that dynamically switches between NHWC, NCHW and other tiled tensor data layouts at layer granularity. To avoid on-chip memory bank conflicts when transitioning between layers with different data layouts, FEATHER uses its spatial processing engine with a multi-stage butterfly reduction network that reorders output activations into the subsequent layer’s expected layout as input activations. During execution, the compute utilization and effective memory bandwidth considering bank conflicts are obtained to benchmark FEATHER against full-system accelerators such as Xilinx DPU, Gemmini, and Edge TPU, rather than isolating the direct impact of the data layouts such as NHWC and NCHW on the throughput and resource efficiency.
 
@@ -253,7 +253,7 @@ This project focuses on the design, implementation, and comparative evaluation o
 
 The study will examine the effects of CNN layer dimensions, including input channels, output channels, spatial dimensions, and kernel sizes, as well as hardware configurations involving systolic array dimensions and on-chip SRAM capacities. For fair comparison, both architectures will use identical external DDR tensor ordering, data types, weight-stationary dataflow, memory capacity and partitioning, and output processing configurations. Both will use signed INT8 inputs and weights with signed INT32 accumulations, differing primarily in their on-chip activation organization and data-feeding mechanisms.
 
-The architectures will be evaluated using two CNN benchmarks: an MNIST CNN and All-CNN-C for CIFAR-10. Both models will be trained, calibrated, and quantized before FPGA deployment. Evaluation metrics will include functional correctness, execution latency, clock cycles, PE utilization, memory traffic, FPGA resource utilization, maximum verified operating frequency, and board-level power and energy consumption. Measurements will be conducted at a common frequency of 20 MHz and at each hardware build's highest verified operating frequency.
+The architectures will be evaluated using two CNN benchmarks: a Modified National Institute of Standards and Technology (MNIST) CNN and All-CNN-C for CIFAR-10. Both models will be trained, calibrated, and quantized before FPGA deployment. Evaluation metrics will include functional correctness, execution latency, clock cycles, PE utilization, memory traffic, FPGA resource utilization, maximum verified operating frequency, and board-level power and energy consumption. Measurements will be conducted at a common frequency of 20 MHz and at each hardware build's highest verified operating frequency.
 
 The study is limited to NCHW and NHWC mappings using implicit im2col and weight-stationary systolic arrays. It will not cover other tensor layouts, dataflows, convolution-lowering methods, numerical formats, or FPGA platforms. Layer-dimension experiments will use predetermined configurations with no padding, unit stride, and unit dilation, while model benchmarks will follow their respective network architectures.
 
@@ -970,12 +970,12 @@ written from the output SRAM back to DDR memory. We will also include DDR wait c
 where they occur and record them separately. We will track NCHW bank conflicts and retries
 separately. We will check that the phase counts sum to the total cycle count.
 
-We will also count the output tiles and bytes read from and written to DDR. For the accelerator’s
+We will also count the output tiles and bytes read from and written to DDR. For the accelerator's
 input, weight, and output SRAM, we will measure reads, writes, and peak occupied bytes for each.
 
 \subsection{FPGA Resource Utilization}
 
-For each hardware configuration tested on the board, we will report the FPGA’s LUT, flip-flop, BRAM,
+For each hardware configuration tested on the board, we will report the FPGA's Lookup Table (LUT), flip-flop, BRAM,
 and DSP usage.
 
 \subsection{Energy Measurement}
@@ -997,7 +997,7 @@ Equation~\eqref{eq:percentage-change}.
 \end{equation}
 
 A positive percentage change means the NHWC value is higher. If the NCHW value is zero, we will
-report the absolute difference in the metric’s original units.
+report the absolute difference in the metric's original units.
 
 We will also compare cycle counts and latency at the common 20~MHz clock and at each build’s
 highest verified clock. We will favor lower cycles, latency, traffic, resource use, measured energy,
