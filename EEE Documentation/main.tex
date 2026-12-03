@@ -1207,20 +1207,36 @@ The preliminary evaluation confirms the functional correctness and hardware feas
 
 \section{Gantt Chart}
 
-The project is organized into main tasks and corresponding subtasks, with each member assigned to specific aspects of the accelerator design, implementation, and evaluation. The project is planned to span 16 weeks, with the halfway milestone scheduled at the end of Week 8. The first phase focuses on developing and integrating the NCHW and NHWC accelerator architectures on the Nexys Video FPGA, while the succeeding phases cover experimental test sweeps, CNN model benchmarking, and comparative performance analysis. A buffer week is allocated at Week 9 and 16 to accommodate unforeseen delays and provide additional time to complete, refine, or improve any remaining project deliverables.
+The project is organized into major tasks and corresponding subtasks, with each member assigned to specific aspects of the accelerator design, implementation, integration, and evaluation. The project is planned to span 16 weeks, with the halfway milestone scheduled at the end of Week 8. The initial phase focuses on implementing the NCHW and NHWC accelerator architectures in RTL, followed by their integration, debugging, and functional verification on the Nexys Video FPGA. The succeeding phases cover the preparation and quantization of the MNIST CNN, integration and deployment of the complete CNN inference system, and the execution of experimental test sweeps across different CNN layer dimensions and hardware configurations. The latter part of the timeline focuses on benchmarking both MNIST and All-CNN-C models, collecting and analyzing hardware performance measurements, and finalizing the thesis manuscript and defense materials. A buffer week is allocated at 16 to accommodate unforeseen delays and provide additional time to complete, refine, or improve the remaining project deliverables.
 
 \begin{figure} [H]
     \centering
-    \includegraphics[scale=0.7]{figures/Gantt_Chart.png}
-    \caption{Gantt chart}
-    \label{fig:ganttchart}
+    \includegraphics[scale=0.65]{figures/GanttChart_Page1.png}
+    \caption{Gantt chart (Part 1/2)}
+    \label{fig:ganttchart1}
 \end{figure}
+
+\begin{figure} [H]
+    \centering
+    \includegraphics[scale=0.65]{figures/GanttChart_Page2.png}
+    \caption{Gantt chart (Part 2/2)}
+    \label{fig:ganttchart2}
+\end{figure}
+
 
 \section{Halfway-point Deliverables}
 
-By the end of the halfway-point or Week 8, both the NCHW and NHWC CNN accelerator architectures are expected to be successfully implemented, integrated, and functionally verified on the Nexys Video board equipped with the Artix-7 XC7A200T FPGA. Both implementations should produce correct outputs when compared against their respective software-based integer reference models.
+By the end of the halfway point (Week 8), both the NCHW and NHWC CNN accelerator architectures are expected to be implemented in RTL, integrated, and functionally verified on the Nexys Video board equipped with the Artix-7 XC7A200T FPGA. This includes the integration of the DDR memory modules, synthesis and bitstream generation, and debugging of potential hardware issues. Both implementations should produce correct outputs when compared against their respective software-based integer reference models.
 
-The initial experimental test sweeps covering CNN layer dimensions and hardware configurations should also be completed. This includes preliminary measurements of execution latency, clock cycles, PE utilization, memory traffic, and FPGA resource utilization. The collected results should be organized and accompanied by initial comparisons identifying the performance characteristics and architectural trade-offs between the two mappings.
+Furthermore, the complete MNIST CNN inference system should be successfully integrated and functional on the FPGA. This includes the integration of the host computer, communication interface, and accelerator architectures, as well as the implementation of host-to-FPGA and FPGA-to-host communication for transmitting MNIST images, input data, and inference results. Both NCHW and NHWC implementations should be capable of executing end-to-end MNIST CNN inference, with their FPGA-generated outputs verified against the corresponding software reference model.
+
+\section{Final Deliverables}
+
+By the end of Week 16, the project is expected to produce two fully functional and experimentally evaluated FPGA-based CNN inference accelerator implementations using NCHW and NHWC implicit im2col mappings with a weight-stationary systolic array. Both architectures should be integrated into a complete inference system on the Nexys Video FPGA and successfully execute the MNIST CNN and All-CNN-C benchmarks, with their inference outputs verified against the corresponding software-based integer reference models.
+
+The final experimental results should provide a comprehensive comparison of both architectures across the evaluated CNN layer dimensions, systolic array configurations, and on-chip SRAM capacities. This includes measurements of execution latency and clock cycles, PE utilization, on-chip SRAM utilization, FPGA resource utilization, estimated maximum frequency, and SAIF-based FPGA power and energy estimation. The collected results should be consolidated and analyzed to determine the performance characteristics, resource requirements, and architectural trade-offs associated with the two data mappings.
+
+The project will culminate in a validated FPGA-based CNN inference system, complete RTL implementations of both accelerator architectures, and a comprehensive experimental evaluation supported by the corresponding testbenches, automation scripts, and performance measurement results. These outputs will be documented in the finalized thesis manuscript, incorporating the methodology, experimental results, discussion, conclusions, and recommendations. The project will also include the necessary presentation slides and defense materials to communicate the implementation, evaluation, and findings of the study.
 
 \cleardoublepage{}
 
