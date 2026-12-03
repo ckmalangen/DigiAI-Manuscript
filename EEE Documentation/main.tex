@@ -257,9 +257,10 @@ In this project, we have the following objectives:
     \begin{itemize}
         \item Execution latency and clock cycles;
         \item Processing element (PE) utilization;
+        \item Peak on-chip SRAM occupancy;
         \item FPGA resource utilization;
         \item Estimated maximum frequency;
-        \item Board-level power and energy consumption.
+        \item Estimated FPGA power and energy.
     \end{itemize}
 
     \item \textbf{Identify and analyze the architectural trade-offs} between NCHW and NHWC mappings to determine the layer dimensions and hardware configurations under which each architecture achieves better performance, memory efficiency, and hardware resource utilization.
@@ -272,11 +273,11 @@ This project focuses on the design, implementation, and comparative evaluation o
 
 The study will examine the effects of CNN layer dimensions, including input channels, output channels, spatial dimensions, and kernel sizes, as well as hardware configurations involving systolic array dimensions and on-chip SRAM capacities. For fair comparison, both architectures will use identical external DDR tensor ordering, data types, weight-stationary dataflow, memory capacity and partitioning, and output processing configurations. Both will use signed INT8 inputs and weights with signed INT32 accumulations, differing primarily in their on-chip activation organization and data-feeding mechanisms.
 
-The architectures will be evaluated using two CNN benchmarks: a Modified National Institute of Standards and Technology (MNIST) CNN and All-CNN-C for CIFAR-10. Both models will be trained, calibrated, and quantized before FPGA deployment. Evaluation metrics will include functional correctness, execution latency, clock cycles, PE utilization, memory traffic, FPGA resource utilization, maximum verified operating frequency, and board-level power and energy consumption. Measurements will be conducted at a common frequency and at each hardware build's estimated maximum frequency.
+The architectures will be evaluated using two CNN benchmarks: a Modified National Institute of Standards and Technology (MNIST) CNN and All-CNN-C for CIFAR-10. Both models will be trained, calibrated, and quantized before FPGA deployment. Evaluation metrics will include functional correctness, execution latency, clock cycles, PE utilization, peak on-chip SRAM occupancy, FPGA resource utilization, estimated maximum frequency, and estimated FPGA power and energy. Measurements will be conducted at a common frequency and at each hardware build's estimated maximum frequency.
 
 The study is limited to NCHW and NHWC mappings using implicit im2col and weight-stationary systolic arrays. It will not cover other tensor layouts, dataflows, convolution-lowering methods, numerical formats, or FPGA platforms. Layer-dimension experiments will use predetermined configurations with no padding, unit stride, and unit dilation, while model benchmarks will follow their respective network architectures.
 
-For practical CNN evaluation, FPGA inference will use test images for each model, while model accuracy will be assessed using the complete test datasets in software. Additionally, power and energy measurements will represent the overall Nexys Video board consumption rather than the accelerator alone. Thus, the findings may not directly generalize to other FPGA devices, ASICs, or commercial CNN accelerators.
+For practical CNN evaluation, FPGA inference will use test images for each model, while model accuracy will be assessed using the complete test datasets in software. FPGA power and energy will only be estimated using post-route SAIF activity and Vivado's Power Analysis Report. Thus, the findings may not directly generalize to other FPGA devices, ASICs, or commercial CNN accelerators.
 
 \cleardoublepage{}
 
@@ -286,10 +287,28 @@ For practical CNN evaluation, FPGA inference will use test images for each model
 
 We will implement and test two architectures on the Nexys Video board~\cite{digilentNexysVideo}, which uses an
 Artix-7 XC7A200T FPGA. One architecture uses NCHW implicit im2col lowering and the
-other uses NHWC. We will run layer-dimension sweeps and hardware configuration sweeps on both
+other uses NHWC. We will run a combined layer-dimension and hardware-configuration sweep on both
 architectures. Two model benchmarks will also be run on an MNIST CNN and All-CNN-C on CIFAR-10. The
 performance of each architecture will be measured in terms of latency, clock cycles, processing
-element (PE) utilization, FPGA resource utilization, and board energy.
+element (PE) utilization, FPGA resource utilization, and estimated FPGA power and energy.
+\section{Methodology Overview}
+
+Figure~\ref{fig:methodology-flowchart} summarizes the project methodology. We will start by
+implementing the accelerators in RTL, then verifying their functionality and correctness on the
+Nexys Video board via our trained MNIST CNN from our preliminary work. Apart from verifying
+correctness, this will also allow us to properly set up the connection and flow between the laptop
+and the board before running the full automated sweeps and model benchmarks. Afterwards, we
+will run the automated sweeps and model benchmarks, which are discussed in greater detail in
+Sections~\ref{sec:Sweeps} and~\ref{sec:ModelBenchmarks}, respectively. The results to be
+collected are discussed in Section~\ref{sec:MetricsAndPairedAnalysis}.
+
+\clearpage
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth,height=.62\textheight,keepaspectratio]{figures/methodology/methodology-flowchart.pdf}
+    \caption{Methodology flowchart}
+    \label{fig:methodology-flowchart}
+\end{figure}
 
 \section{Tensor Dimension Labeling Conventions}
 
@@ -312,37 +331,39 @@ This section describes the tensor dimensions and their labels, as shown in Table
     \label{tab:tensor-dimensions}
 \end{table}
 
+\clearpage
 \section{Implementations}\label{sec:Implementations}
-
-This section describes the lowering methods and architectures, including their common
-configurations and tiling loop.
 
 \subsection{Lowering Methods}
 
-Figures~\ref{fig:nchw-lowering} and~\ref{fig:nhwc-lowering} show the two implicit im2col lowering
-methods as described by Zhou et al.~\cite{zhou2021implicit}.
+Convolution in neural networks can be mapped to matrix multiplication through im2col, which
+arranges flattened convolution windows into a matrix. The process of converting a convolution
+to matrix multiplication is called \emph{convolution lowering}, and the resulting matrix of
+convolution windows is called the \emph{lowered input matrix}. In both FPGA designs, implicit
+im2col avoids storing the full lowered input matrix by computing input addresses and fetching
+operands as needed~\cite{zhou2021implicit}. Our two implementations differ in the ordering of
+the lowered input matrix and the corresponding lowered kernel matrix.
 
 \begin{samepage}
-\subsubsection{NCHW}
-
-Each row in the lowered input matrix is a convolution window for one output position. In each row,
-the height and width dimensions are contiguous. Meanwhile, each column of the lowered kernel matrix
-is a flattened filter with filter height and width contiguous.
+In the NCHW implementation, each row in the lowered input matrix corresponds to a convolution
+window for one output position, as shown in Figure~\ref{fig:nchw-lowering}. Each row groups
+the spatial positions of an input channel together, with width varying first and height next.
+Each column of the lowered kernel matrix holds a flattened filter in the same order.
 
 \nopagebreak
 \begin{figure} [H]
     \centering
-    \includegraphics[width=\linewidth]{figures/methodology/nchw-lowering.pdf}
+    \includegraphics[width=.91\linewidth]{figures/methodology/nchw-lowering.pdf}
     \caption{NCHW lowering}
     \label{fig:nchw-lowering}
 \end{figure}
 \end{samepage}
 
 \begin{samepage}
-\subsubsection{NHWC}
-
-NHWC uses the same lowered matrix as NCHW with its columns reordered such that the input channels
-are contiguous. The rows of the lowered kernel matrix are also rearranged accordingly.
+The NHWC implementation uses the same lowered input matrix as NCHW's with its columns reordered
+so that the input channels are contiguous at each spatial position. Figure~\ref{fig:nhwc-lowering}
+shows how the rows of the lowered kernel matrix are rearranged in the same order to keep each
+input element paired with its corresponding weight.
 
 \nopagebreak
 \begin{figure} [H]
@@ -355,18 +376,19 @@ are contiguous. The rows of the lowered kernel matrix are also rearranged accord
 
 \pagebreak[0]
 \begin{samepage}
-\subsection{Architectures}
+\subsection{Architectures}\label{sec:Architectures}
 
 \subsubsection{Common Configurations}
 
-Table~\ref{tab:common-configurations} lists the settings identical in each paired comparison
-between the two architectures.
+To ensure fairness across comparisons, applicable settings are set identically in each paired
+comparison between the two architectures, as shown in Table~\ref{tab:common-configurations}.
 
 \nopagebreak
 \begin{table}[H]
     \centering
     \ssp % Restore the class single spacing after array redefines tabular.
-    \begin{tabular}{|L{1.60in}|L{\dimexpr\linewidth-1.60in-4\tabcolsep-3\arrayrulewidth\relax}|}
+    \setlength{\tabcolsep}{4.75pt}
+    \begin{tabular}{|L{1.83in}|L{\dimexpr\linewidth-1.83in-4\tabcolsep-3\arrayrulewidth\relax}|}
         \hline
         \textbf{Parameter} &
         \textbf{Setting} \\\hline
@@ -377,9 +399,9 @@ between the two architectures.
         Dataflow &
         Weight-stationary \\\hline
         On-chip memory &
-        Identical; 1:1:4 split between input, kernel, and output SRAMs \\\hline
-        Systolic array size &
-        Identical \\\hline
+        Identical total capacity; 1:1:4 split for input, kernel, and output SRAMs \\\hline
+        Systolic array dimensions &
+        Identical number of processing elements and array dimensions \\\hline
         Output-write path &
         INT32 accumulation \(\to\) add INT32 bias \(\to\) requantization (multiply, shift, round, INT8
             saturation) \(\to\) ReLU. Bias addition, requantization, and ReLU are applied when enabled. \\\hline
@@ -406,55 +428,59 @@ between the two architectures.
 \end{table}
 \end{samepage}
 
+\begin{samepage}
 \subsubsection{Tiling Loop}
 
-Both architectures use the same output tile traversal order.
+Both architectures use the same output tile traversal order as described in the loop below.
+A subscript \(t\) denotes a tile index along the corresponding tensor dimension.
+Table~\ref{tab:tile-size-limits} gives each tile size's limits.
 
 \begin{quote}
-% Use the template's compact single-spaced font for the tiling loop.
-\AddToHookNext{env/verbatim/begin}{\let\ssp\scriptsizessp}
-\begin{verbatim}
-for each output image:
-  for each output-channel block:
-    for each output row:
-      for each horizontal output tile:
-        for each input-channel block:
-          load the required input patch and corresponding weights
-          convolve the input patch with the weights via the systolic array
-          accumulate partial sums for the output tile
-        apply enabled output-write settings
-        store the output tile
-\end{verbatim}
+\scriptsizessp
+\ttfamily
+\begin{tabbing}
+\hspace{1em}\=\hspace{1em}\=\hspace{1em}\=\hspace{1em}\=\hspace{1em}\=\kill
+for each \(n\ldots N\):\\
+\>for each \(k_t\ldots K\):\\
+\>\>for each \(p_t\ldots P\):\\
+\>\>\>for each \(q_t\ldots Q\):\\
+\>\>\>\>for each \(c_t\ldots C\):\\
+\>\>\>\>\>load input patch and weights\\
+\>\>\>\>\>compute input patch \(\times\) weights\\
+\>\>\>\>\>accumulate partial sums for the output tile\\
+\>\>\>\>apply enabled output-write settings\\
+\>\>\>\>store the output tile
+\end{tabbing}
 \end{quote}
 
-The tile size limits are described in Table~\ref{tab:tile-size-limits}.
-
+\nopagebreak
 \begin{table}[H]
     \centering
     \ssp
-    \begin{tabular}{|C{1.60in}|C{\dimexpr\linewidth-1.60in-4\tabcolsep-3\arrayrulewidth\relax}|}
+    \begin{tabular}{|C{1.88in}|C{\dimexpr\linewidth-1.88in-4\tabcolsep-3\arrayrulewidth\relax}|}
         \hline
         \textbf{Tile dimension} &
         \textbf{Limit} \\\hline
-        Output-channel block &
+        Output-channel block (\(k_t\)) &
         Number of PE columns \\\hline
-        Output rows &
+        Output rows (\(p_t\)) &
         One row per tile \\\hline
-        Tile width &
+        Tile width (\(q_t\)) &
         Input and output SRAM capacities \\\hline
-        Input-channel block size &
+        Input-channel block size (\(c_t\)) &
         Input and weight SRAM capacities; number of PE rows \\\hline
     \end{tabular}
     \caption{Tile size limits}
     \label{tab:tile-size-limits}
 \end{table}
+\end{samepage}
 
 \begin{samepage}
 \subsubsection{NCHW}
 
 Figure~\ref{fig:nchw-architecture} describes the NCHW accelerator’s architecture. DDR memory
 will hold the layer descriptors and tensors, and the DMA engine will move data between DDR and the
-accelerator. The topmost modules’ jobs are described in Figure~\ref{fig:nchw-architecture}.
+accelerator.
 The \texttt{conv\_core} module contains the systolic array, the banked SRAMs, the weight loader, the activation feeder, address
 generator, and output accumulators. For each output position, the address generator computes the
 bank and word address needed to fetch the input activation required per PE row. The activation
@@ -530,50 +556,34 @@ bank service logic, and two activation vector slots.
 
 \section{Implementation on the Nexys Video Board}
 
-This section describes the board build and DDR setup, the clocks to test, and test automation.
-
-\subsection{Board Build and DDR}
-
 Vivado 2026.1 will be used and the Nexys Video Artix-7 will be targeted. Its onboard DDR3 memory
 will be used. The same DDR controller settings and memory layout will be used across paired
 comparisons to ensure fairness. Fit, timing, and correctness failures will be recorded.
-
-\subsection{Clocks to Test}
-
 The sweeps and model benchmarks will be run on both architectures at a common clock of 20~MHz and
-each hardware build’s highest verified clock. The highest verified clock will be the highest tested
-clock that meets routed timing and passes board correctness checks.
-
-\pagebreak[0]
-\begin{samepage}
-We will estimate the maximum frequency in MHz from post-route timing using
+at each hardware build’s estimated maximum frequency, obtained from post-route timing using
 \eqref{eq:max-frequency}~\cite{amd2026frequency}.
 \begin{equation}
   F_{\mathrm{max}} = \frac{1000}{T - \mathrm{WNS}},
   \label{eq:max-frequency}
 \end{equation}
 where \(T\) is the target clock period and \(\mathrm{WNS}\) is the worst negative slack, both in ns.
-\par
-\end{samepage}
-
-\subsection{Test Automation}
-
-The host script will program the FPGA, queue the sweep and model runs, save timing results,
-counters, and power traces. FPGA GPIO signals will be used to mark the start and end of each
+The host script will program the FPGA, queue the sweep and model runs, and save timing results
+and counters. FPGA GPIO signals will be used to mark the start and end of each
 measurement window.
 
-\section{Sweeps}
+\section{Combined Sweep}\label{sec:Sweeps}
 
-This section describes the layer-dimension sweeps and hardware configuration sweeps that will be done
-on both architectures. The same randomly-generated tensors will be tested to ensure fairness in
-comparison. We will save the input and kernel tensors for each case and record the random seed
-used to generate them. All cases have padding at 0, dilation at 1, and stride at 1. The split
-of 1:1:4 between the input, kernel, and output SRAMs in Table~\ref{tab:common-configurations} will also apply.
-
-\subsection{Layer Dimensions Sweep}
-
-For the sweeps in Table~\ref{tab:layer-sweeps}, the hardware configuration will be kept constant
-at a 10~×~10 systolic array and 15~KiB of on-chip memory.
+This section describes the combined layer-dimension and hardware-configuration sweeps that will
+be done on both architectures. Each layer shape in Table~\ref{tab:layer-sweeps} will be tested on
+each hardware configuration in Table~\ref{tab:hardware-sweep}. The same randomly-generated tensors
+will be tested to ensure fairness in comparison. We will save the input and kernel tensors for
+each case and record the random seed used to generate them. All cases have padding at 0, dilation
+at 1, and stride at 1. The split of 1:1:4 between the input, kernel, and output SRAMs in
+Table~\ref{tab:common-configurations} will also apply. These sweeps will show us where each
+architecture leads in power, energy, latency, and cycle count. Input and output channel counts
+receive the finest sweep because they directly affect PE utilization. Kernel and input spatial
+sizes will also be varied to assess their effect on performance across different input and output
+channel counts.
 
 \begin{table}[H]
     \centering
@@ -606,54 +616,23 @@ at a 10~×~10 systolic array and 15~KiB of on-chip memory.
     \label{tab:layer-sweeps}
 \end{table}
 
-\subsection{Hardware Configuration Sweep}
-
-All permutations in Table~\ref{tab:hardware-sweep} will be tested. The kernel size will be held constant at
-3~×~3.
-
 \begin{table}[H]
     \centering
-    \setlength{\tabcolsep}{4pt}
-    \begin{tabular}{|C{1.36in}|C{1.41in}|C{1.56in}|
-        C{\dimexpr\linewidth-4.33in-8\tabcolsep-5\arrayrulewidth\relax}|}
+    \ssp
+    \begin{tabular}{|L{2.85in}|L{\dimexpr\linewidth-2.85in-4\tabcolsep-3\arrayrulewidth\relax}|}
         \hline
-        \textbf{Input size} &
-        \textbf{Array size} &
-        \textbf{On-chip memory} &
-        \textbf{Input \(\to\) output channels} \\\hline
-        8~×~8, 32~×~32 &
-        8~×~8, 10~×~10, 16~×~16 &
-        7.5, 15, 30~KiB &
-        3 \(\to\) 16\newline 3 \(\to\) 64\newline 64 \(\to\) 16\newline 64 \(\to\) 64 \\\hline
+        \textbf{Parameter} & \textbf{Settings} \\\hline
+        Systolic array shape (PE rows \(\times\) columns) &
+        \(8\times8\), \(10\times10\), \(16\times16\), \(8\times16\), \(16\times8\) \\\hline
+        On-chip SRAM capacity &
+        7.5, 15, and 30~KiB \\\hline
     \end{tabular}
-    \caption{Hardware configuration sweep}
+    \caption{Hardware configurations}
     \label{tab:hardware-sweep}
 \end{table}
 
-\subsection{Supporting Decisions for Sweep Choices}
-
-\subsubsection{Input/Output Channels}
-
-Since PE array utilization is sensitive to the number of input/output channels, it’s given the
-finest sweep. This sweep will show us where each architecture leads in power, energy, latency, and cycle
-count.
-
-\subsubsection{Kernel Size and Spatial Size}
-
-These will be varied at the chosen input and output channel counts to see how kernel and spatial
-size affect performance at high/low input/output channel counts.
-
-\subsubsection{Systolic Array Size and SRAM Sweep}
-
-Similar to how SCALE-Sim~\cite{samajdar2020scalesim} studied varying array size and SRAM capacity,
-we will vary these parameters to see how they may affect cycle count and DDR traffic on both
-architectures given the same layer.
-
-\subsection{Total Cases}
-
-Summing the cases from Tables~\ref{tab:layer-sweeps} and~\ref{tab:hardware-sweep} and counting
-overlapping cases once, we get 215 cases per architecture, making 430 cases. Then, with two
-clock conditions to test on, we get up to 860 board cases.
+The 144 layer shapes and 15 hardware configurations give 2,160 cases per architecture. Then, with
+two architectures and two clock conditions to test on, we get up to 8,640 board cases.
 
 \section{Model Benchmarks}\label{sec:ModelBenchmarks}
 
@@ -897,7 +876,7 @@ Table~\ref{tab:training-settings} summarizes the training details for both model
 Upon completion of training, each convolutional and dense layer will have learned weights and one
 bias per output channel.
 
-\subsection{Calibration, Quantization, and Exporting}
+\subsection{Calibration and Quantization}
 
 The trained networks, which use floating-point data, will require calibration and quantization
 before they can be run in the two architectures.
@@ -915,7 +894,7 @@ scale~\cite{jacob2018quantization}:
   \label{eq:requantization-scale}
 \end{equation}
 
-On export, we will convert the trained weights to INT8 by dividing them by their weight scale and
+We will convert the trained weights to INT8 by dividing them by their weight scale and
 rounding. We will also convert each bias to INT32 by dividing it by the bias scale (input scale × weight
 scale) and rounding. The computed scaling factors per layer will be approximated using an integer
 multiplier and a right shift as well, as shown in Equation~\eqref{eq:multiplier-shift}~\cite{jacob2018quantization}:
@@ -925,57 +904,42 @@ multiplier and a right shift as well, as shown in Equation~\eqref{eq:multiplier-
   \label{eq:multiplier-shift}
 \end{equation}
 
-Both architectures will use the same exported weights, biases, and scales for each model.
+Both architectures will use the same weights, biases, and scales for each model.
 
 \subsection{Input Image Preparation}
 
-For each model, one test image will be selected, preprocessed, and saved for testing. We will
-record the test image used along with its index and label in the test set. For MNIST, the
-pixel values of the 28~×~28 grayscale image will be scaled to [0,1]. For All-CNN-C, we will apply global
-contrast normalization to its 32~×~32 RGB image, followed by a ZCA whitening transform fitted on the
+For each model, one hundred test images per class will be selected, preprocessed, and saved for
+testing. We will record the index and label of each selected test image. For MNIST, the
+pixel values of each 28~×~28 grayscale image will be scaled to [0,1]. For All-CNN-C, we will apply global
+contrast normalization to each 32~×~32 RGB image, followed by a ZCA whitening transform fitted on the
 training images. Each preprocessed image will then be quantized to INT8 by dividing its values by
 the model’s input scale, rounding, and clipping to the quantized range. The same saved inputs will
 be used for both architectures and clock conditions.
 
-\section{Metrics and Paired Analysis}
+\section{Metrics and Paired Analysis}\label{sec:MetricsAndPairedAnalysis}
 
-This section describes how we will measure the accuracy of the models, and the correctness,
-latency, PE utilization, cycle counts, and FPGA resource utilization of our architectures.
+We will first verify the correctness of our architectures by checking the FPGA outputs of the
+sweeps and model benchmarks against separate integer references generated via Python. These
+references will model the same data types and requantization on output-write described in
+Table~\ref{tab:common-configurations}. We will also report the accuracy of each model on its
+full test set for both the floating-point and quantized versions.
 
-\subsection{Correctness}
+For the FPGA's latency measurements, the measurement of each layer sweep case will be from
+the layer descriptor acceptance to the assertion of the accelerator's done signal. For each
+case, architecture, and clock condition, we will run 50 warm-ups followed by 2,500 timed
+runs~\cite{ji2026c2fdeploy}. Meanwhile, for the model benchmarks, latency measurement will
+be from the first layer descriptor's acceptance to the accelerator's class-valid signal. The
+class-valid signal means the accelerator's argmax block has chosen a winning class. For each
+test image under each model, architecture, and clock condition, we will run 5 warm-ups followed
+by 50 timed runs on each test image~\cite{ji2026c2fdeploy}. The start and end of the measurement
+windows described will be marked with FPGA GPIO signals. We will report mean, standard deviation,
+and median across the timed runs.
 
-The FPGA outputs of the sweeps and model benchmarks will be tested for an exact match against
-independent integer references generated via Python. These references will model the same data types and
-requantization on output-write described in Table~\ref{tab:common-configurations}.
-
-\subsection{Model Accuracy}
-
-We will report the accuracy of each model on its full test set for both its floating-point and
-quantized versions. We will evaluate both versions in software, using the independent integer
-reference for the quantized version.
-
-\subsection{Latency Measurements}
-
-FPGA GPIO signals will be used to mark the start and end of the measurement windows mentioned.
-
-\subsubsection{Layer-Dimension and Hardware Configuration Sweeps}
-
-The measurement for each layer case will be from the layer descriptor acceptance to assertion of the
-accelerator’s layer done signal. For each case, architecture, and clock condition, we will run 50
-warm-ups followed by 2,500 timed runs~\cite{ji2026c2fdeploy}.
-
-\subsubsection{Model Benchmarks}
-
-The measurement will be from the first layer descriptor acceptance to the accelerator’s class-valid
-signal. The class-valid signal means argmax at the last layer has chosen a winning class. For each
-model, architecture, and clock condition, we will run 5 warm-ups followed by 50 timed runs on the
-same test image~\cite{ji2026c2fdeploy}.
-
-\subsubsection{Statistics to Report}
-
-We will report mean, standard deviation, and median across timed runs~\cite{ji2026c2fdeploy}.
-
-\subsection{PE Utilization in Core Execution}
+Hardware counters will record cycle counts and the cycles spent in the following phases for each
+layer: planning, input loads, weight loads, bias loads, core execution cycles, output writes, and
+tile transitions. We will also include DDR wait cycles in phases where they occur and record them
+separately. We will track NCHW bank conflicts and retries separately. We will check that the phase
+counts sum to the total cycle count. We will also count the output tiles.
 
 PE utilization will be measured during core execution. The formula in
 Equation~\eqref{eq:pe-utilization} describes PE utilization.
@@ -986,38 +950,21 @@ Equation~\eqref{eq:pe-utilization} describes PE utilization.
 \end{equation}
 
 A multiply-and-accumulate (MAC) operation is considered useful if its input is within bounds (not a
-padding zero) and contributes to the output. We will report total useful MACs, useful MACs per
-full-layer cycle, and useful MACs per byte transferred in DDR.
-
-\subsection{Cycle Counts and Memory Traffic}
-
-For each layer, hardware counters will record cycle counts and the cycles spent in the following
-phases: planning, input loads, weight loads, bias loads, core execution cycles, output writes, and
-tile transitions. Inputs and weights are loaded from DDR memory to the SRAMs, while outputs are
-written from the output SRAM back to DDR memory. We will also include DDR wait cycles in phases
-where they occur and record them separately. We will track NCHW bank conflicts and retries
-separately. We will check that the phase counts sum to the total cycle count.
-
-We will also count the output tiles and bytes read from and written to DDR. For the accelerator's
+padding zero) and contributes to the output. We will report total useful MACs and useful MACs per
+full-layer cycle. For the accelerator's
 input, weight, and output SRAM, we will measure reads, writes, and peak occupied bytes for each.
 
-\subsection{FPGA Resource Utilization}
+\begin{samepage}
+For each hardware configuration tested on the board, we will report the FPGA’s lookup table (LUT),
+flip-flop, BRAM, and DSP usage as reported by Vivado's post-route Utilization Report. We will estimate
+FPGA power and energy using post-route SAIF activity captured during post-route simulation and Vivado's
+Power Analysis Report. The SAIF capture windows will use the same measurement windows in latency
+measurement.\par
+\end{samepage}
 
-For each hardware configuration tested on the board, we will report the FPGA's Lookup Table (LUT), flip-flop, BRAM,
-and DSP usage.
-
-\subsection{Energy Measurement}
-
-Board energy will be measured with the same measurement windows used in latency. Voltage across the
-Nexys Video’s 12~V input and current into the board will be measured simultaneously. Their product
-will be integrated over the measurement window to get energy. We will also get mean active board
-power by dividing the energy by the length of the GPIO-marked window.
-
-\subsection{Paired Analysis}
-
-For every case, we will show the raw values, which mapping leads or ties in each metric, and the
-percentage change relative to NCHW. The formula describing percentage change is shown in
-Equation~\eqref{eq:percentage-change}.
+Lastly, in the paired comparison of every case, we will show the raw values, which mapping leads
+or ties in each metric, and the percentage change relative to NCHW. The formula describing
+percentage change is shown in Equation~\eqref{eq:percentage-change}.
 \begin{equation}
   \text{Percentage change (\%)} = 100 \times
   \frac{\text{NHWC value} - \text{NCHW value}}{\text{NCHW value}}.
@@ -1028,8 +975,8 @@ A positive percentage change means the NHWC value is higher. If the NCHW value i
 report the absolute difference in the metric's original units.
 
 We will also compare cycle counts and latency at the common 20~MHz clock and at each build’s
-highest verified clock. We will favor lower cycles, latency, traffic, resource use, measured energy,
-and higher PE utilization. We will use the cycle phases, output tile counts, and stalls to explain
+estimated maximum frequency. We will favor lower cycles, latency, resource use, estimated
+energy, and higher PE utilization. We will use the cycle phases, output tile counts, and stalls to explain
 the differences between NCHW and NHWC.
 
 \cleardoublepage{}
@@ -1066,7 +1013,7 @@ Post-synthesis resource utilization on the Artix-7 XC7A200T FPGA is summarized i
     \label{fig:utilization}
 \end{figure}
 
-The NHWC architecture achieves substantially lower hardware overhead across every resource category, requiring 65.2\% fewer LUTs, 41.7\% fewer flip-flops, 33.3\% fewer BRAM tiles, and 46.5\% fewer DSPs than NCHW. This difference comes from the activation-feeding architectures detailed in Section 4.2.2 where NHWC maps each input channel to a fixed PE row via simple skewed address offsets while NCHW requires per-row bank and word address calculation, dynamic bank-conflict resolution logic, dual activation vector slots, and a crossbar interconnect.
+The NHWC architecture achieves substantially lower hardware overhead across every resource category, requiring 65.2\% fewer LUTs, 41.7\% fewer flip-flops, 33.3\% fewer BRAM tiles, and 46.5\% fewer DSPs than NCHW. This difference comes from the activation-feeding architectures detailed in Section~\ref{sec:Architectures} where NHWC maps each input channel to a fixed PE row via simple skewed address offsets while NCHW requires per-row bank and word address calculation, dynamic bank-conflict resolution logic, dual activation vector slots, and a crossbar interconnect.
 
 Since NCHW's central scheduler bank-service and address-planning logic constrains its critical path, NHWC attains a 31.4\% higher estimated $F_{\max}$ as seen in Table~\ref{tab:fmax_comparison}.
 
