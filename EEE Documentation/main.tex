@@ -196,7 +196,7 @@ Although Zhou et al. established the microarchitectural basis for both implicit 
 
 FEATHER  \cite{tong2024feather} is a reconfigurable neural network accelerator implemented on a Xilinx ZCU104 FPGA that dynamically switches between NHWC, NCHW and other tiled tensor data layouts at layer granularity. To avoid on-chip memory bank conflicts when transitioning between layers with different data layouts, FEATHER uses its spatial processing engine with a multi-stage butterfly reduction network that reorders output activations into the subsequent layer’s expected layout as input activations. During execution, the compute utilization and effective memory bandwidth considering bank conflicts are obtained to benchmark FEATHER against full-system accelerators such as Xilinx DPU, Gemmini, and Edge TPU, rather than isolating the direct impact of the data layouts such as NHWC and NCHW on the throughput and resource efficiency.
 
-Wang and Zhao \cite{wang2025improved}, in An Improved Strategy for Data Layout in Convolution Operations on FPGA-Based Multi-Memory Accelerators, proposed an optimized DDR address mapping strategy for FPGA-based CNN accelerators to reduce memory row conflicts. The authors evaluated this on YOLOv2, VGG16, and AlexNet using a Xilinx KCU1500 FPGA. Their approach achieved up to 21\% fewer row conflicts and 17% higher throughput. Although the study discusses both NCHW and NHWC access patterns, its implementation primarily focuses on optimizing NCHW, highlighting the importance of memory organization in accelerator performance.
+Wang and Zhao \cite{wang2025improved}, in An Improved Strategy for Data Layout in Convolution Operations on FPGA-Based Multi-Memory Accelerators, proposed an optimized DDR address mapping strategy for FPGA-based CNN accelerators to reduce memory row conflicts. The authors evaluated this on YOLOv2, VGG16, and AlexNet using a Xilinx KCU1500 FPGA. Their approach achieved up to 21\% fewer row conflicts and 17\% higher throughput. Although the study discusses both NCHW and NHWC access patterns, its implementation primarily focuses on optimizing NCHW, highlighting the importance of memory organization in accelerator performance.
 
 Similarly, SpykSim \cite{zhao2025spyksim} evaluated three feature-map layouts they defined: channel-first (CHW), channel-last (HWC), and channel-middle (HCW). Figure 2.3 shows the comparison of DRAM storage orders for 3D feature maps under the three layout strategies. (a) CHW, (b) HWC and (c) HCW. Using DRAMsim3, the study analyzed their effects on DRAM access efficiency and found that HCW achieved the fewest DRAM accesses with an output-stationary dataflow. It also introduced multi-bank input buffering with ping-pong scheduling to improve data reuse. These findings demonstrate the relationship between data layout, memory efficiency, and accelerator dataflow, although the study focuses on spiking CNNs rather than weight-stationary FPGA accelerators.
 
@@ -290,7 +290,7 @@ This section describes the tensor dimensions and their labels, as shown in Table
 
 \begin{table}[H]
     \centering
-    \begin{tabular}{|c|L{5.15in}|}
+    \begin{tabular}{|C{.80in}|L{\dimexpr\linewidth-.80in-4\tabcolsep-3\arrayrulewidth\relax}|}
         \hline
         \textbf{Tensor} &
         \textbf{Dimensions} \\\hline
@@ -359,7 +359,7 @@ between the two architectures.
 \begin{table}[H]
     \centering
     \ssp % Restore the class single spacing after array redefines tabular.
-    \begin{tabular}{|L{1.45in}|L{4.55in}|}
+    \begin{tabular}{|L{1.60in}|L{\dimexpr\linewidth-1.60in-4\tabcolsep-3\arrayrulewidth\relax}|}
         \hline
         \textbf{Parameter} &
         \textbf{Setting} \\\hline
@@ -425,7 +425,7 @@ The tile size limits are described in Table~\ref{tab:tile-size-limits}.
 \begin{table}[H]
     \centering
     \ssp
-    \begin{tabular}{|c|c|}
+    \begin{tabular}{|C{1.60in}|C{\dimexpr\linewidth-1.60in-4\tabcolsep-3\arrayrulewidth\relax}|}
         \hline
         \textbf{Tile dimension} &
         \textbf{Limit} \\\hline
@@ -570,7 +570,9 @@ at a 10~×~10 systolic array and 15~KiB of on-chip memory.
 
 \begin{table}[H]
     \centering
-    \begin{tabular}{|C{1.38in}|C{1.12in}|C{1.15in}|L{2.05in}|}
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{|C{1.36in}|C{1.41in}|C{1.56in}|
+        L{\dimexpr\linewidth-4.33in-8\tabcolsep-5\arrayrulewidth\relax}|}
         \hline
         \textbf{Sweep} &
         \textbf{Input size} &
@@ -604,10 +606,12 @@ All permutations in Table~\ref{tab:hardware-sweep} will be tested. The kernel si
 
 \begin{table}[H]
     \centering
-    \begin{tabular}{|c|c|c|C{1.47in}|}
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{|C{1.36in}|C{1.41in}|C{1.56in}|
+        C{\dimexpr\linewidth-4.33in-8\tabcolsep-5\arrayrulewidth\relax}|}
         \hline
         \textbf{Input size} &
-        \textbf{Array sizes} &
+        \textbf{Array size} &
         \textbf{On-chip memory} &
         \textbf{Input \(\to\) output channels} \\\hline
         8~×~8, 32~×~32 &
@@ -662,7 +666,9 @@ black background.
 
 \begin{table}[H]
     \centering
-    \begin{tabular}{|C{.65in}|c|c|c|c|c|C{.67in}|}
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{|C{.96in}|C{1.10in}|C{1.10in}|C{1.10in}|C{.40in}|C{.27in}|
+        C{\dimexpr\linewidth-4.93in-14\tabcolsep-8\arrayrulewidth\relax}|}
         \hline
         \textbf{Layer} &
         \textbf{Input (NCHW)} &
@@ -734,7 +740,9 @@ automobile, bird, cat, deer, dog, frog, horse, ship, truck~\cite{krizhevskyCifar
 \nopagebreak
 \begin{table}[H]
     \centering
-    \begin{tabular}{|C{.65in}|c|c|c|c|c|C{.67in}|}
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{|C{.96in}|C{1.10in}|C{1.10in}|C{1.10in}|C{.40in}|C{.27in}|
+        C{\dimexpr\linewidth-4.93in-14\tabcolsep-8\arrayrulewidth\relax}|}
         \hline
         \textbf{Layer} &
         \textbf{Input (NCHW)} &
@@ -834,7 +842,8 @@ Table~\ref{tab:training-settings} summarizes the training details for both model
 \nopagebreak
 \begin{table}[H]
     \centering
-    \begin{tabular}{|L{1.25in}|L{1.82in}|L{2.85in}|}
+    \begin{tabular}{|L{1.65in}|L{1.78in}|
+        L{\dimexpr\linewidth-3.43in-6\tabcolsep-4\arrayrulewidth\relax}|}
         \hline
         \textbf{Training setting} &
         \textbf{MNIST CNN} &
