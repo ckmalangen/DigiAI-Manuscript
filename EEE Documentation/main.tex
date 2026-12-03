@@ -239,11 +239,7 @@ In this project, we have the following objectives:
 
     \item \textbf{Evaluate the functional correctness} of both implementations by comparing their FPGA-generated outputs against software-based integer reference implementations using identical input tensors, weights, and quantization parameters.
 
-    \item \textbf{Investigate the effects of CNN layer dimensions} on the performance of both architectures by varying input channels, output channels, spatial dimensions, and convolution kernel sizes.
-
-    \item \textbf{Determine the effects of hardware configurations} on both architectures by evaluating different systolic array sizes and on-chip SRAM capacities.
-
-    \item \textbf{Measure and compare the performance} of both architectures using the following metrics:
+    \item \textbf{Evaluate and compare} the performance of both architectures under varying CNN layer dimensions and hardware configurations, specifically by varying input channels, output channels, spatial dimensions, convolution kernel sizes, systolic array sizes, and on-chip SRAM capacities. Assess their performance using the following metrics:
     \begin{itemize}
         \item Execution latency and clock cycles;
         \item Processing element (PE) utilization;
@@ -251,8 +247,6 @@ In this project, we have the following objectives:
         \item Estimated maximum frequency;
         \item Board-level power and energy consumption.
     \end{itemize}
-
-    \item \textbf{Assess the applicability of both mappings to practical CNN inference workloads} by implementing and benchmarking an MNIST CNN and All-CNN-C for CIFAR-10 using quantized model parameters.
 
     \item \textbf{Identify and analyze the architectural trade-offs} between NCHW and NHWC mappings to determine the layer dimensions and hardware configurations under which each architecture achieves better performance, memory efficiency, and hardware resource utilization.
 \end{enumerate}
