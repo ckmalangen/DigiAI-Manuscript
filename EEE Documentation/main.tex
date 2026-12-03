@@ -152,7 +152,7 @@ To exploit data reuse and accelerate MAC-intensive workloads, systolic arrays or
     \label{fig:systolic_array}
 \end{figure}
 
-Given that systolic arrays natively execute 2D matrix multiplications rather than 4D sliding-window convolutions, the tensor data must first be reshaped into matrices. To map multi-dimensional CNN convolutions efficiently onto systolic arrays, the Image-to-Column (im2col) method is widely used. Flattening and unrolling 4D Input Feature Maps (IFMaps) and weight filters into 2D matrices transforms sliding-window convolution operations into standard General Matrix Multiplication (GEMM) operations \cite{facq2026microqonv}. By converting convolutions into GEMM, input data and filter weights can be streamed rhythmically across the systolic array's 2D grid of PEs, maximizing PE utilization, simplifying control logic, and enabling high spatial and temporal data reuse across rows and columns. 
+Given that systolic arrays natively execute 2D matrix multiplications rather than 4D sliding-window convolutions, the tensor data must first be reshaped into matrices. To map multi-dimensional CNN convolutions efficiently onto systolic arrays, the Image-to-Column (im2col) method is widely used. Flattening and unrolling 4D IFMaps and weight filters into 2D matrices transforms sliding-window convolution operations into standard General Matrix Multiplication (GEMM) operations \cite{facq2026microqonv}. By converting convolutions into GEMM, input data and filter weights can be streamed rhythmically across the systolic array's 2D grid of PEs, maximizing PE utilization, simplifying control logic, and enabling high spatial and temporal data reuse across rows and columns. 
 
 \begin{figure} [H]
     \centering
