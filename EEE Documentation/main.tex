@@ -170,16 +170,17 @@ Since implicit im2col relies on real-time address calculation rather than physic
 
 \chapter{Related Work\label{cha:RRW}}
 
-Optimizing CNN inference and training require designing compute dataflow that should be compatible with how multi-dimensional tensors are arranged in memory to exploit data reuse to minimize data movement and consequently limit memory bottlenecks. While prior work has characterized weight-stationary systolic arrays and demonstrated the efficiency of implicit im2col mappings to address these memory issues, existing layout studies either target CPUs and GPUs or evaluate custom or dynamically switched layouts on ASIC and  Neural Processing Units (NPUs). This study aims to isolate the architectural and hardware-level trade-offs between NHWC and NCHW within FPGA-based weight-stationary systolic arrays employing implicit im2col.
+Optimizing CNN inference and training requires designing compute dataflow that should be compatible with how multi-dimensional tensors are arranged in memory to exploit data reuse to minimize data movement and consequently limit memory bottlenecks. While prior work has characterized weight-stationary systolic arrays and demonstrated the efficiency of implicit im2col mappings to address these memory issues, existing layout studies either target CPUs and GPUs or evaluate custom or dynamically switched layouts on ASIC and  Neural Processing Units (NPUs). This study aims to isolate the architectural and hardware-level trade-offs between NHWC and NCHW within FPGA-based weight-stationary systolic arrays employing implicit im2col.
 
 \section{Systolic Array Dataflows}
 \label{section:sec02_01}
+\enlargethispage{\baselineskip}
 
-Traditional computing platforms such as CPUs and GPUs are fundamentally constrained by the Von Neumann bottleneck when executing large-scale deep learning workloads. In Von Neumann architectures, processing units and memory are decoupled across a shared data pathway, forcing processors to repeatedly fetch operands and write back intermediate results for every arithmetic operation which creates severe latency and energy bottlenecks during dense matrix multiplications. While GPUs try to alleviate these bottlenecks by executing instructions in parallel arithmetic logic units (ALUs), they still incur substantial overhead from register-file accesses, shared-memory traffic, and general-purpose control logic. To overcome these limitations, ASICs such as Google’s Tensor Processing Unit (TPU) replace general-purpose cores with dedicated Matrix Multiplication Units (MXUs) formed in a systolic array \cite{googleCloudTpuArch}.
+Traditional computing platforms such as CPUs and GPUs are fundamentally constrained by the Von Neumann bottleneck when executing large-scale deep learning workloads. In Von Neumann architectures, processing units and memory are decoupled across a shared data pathway, forcing processors to repeatedly fetch operands and write back intermediate results for every arithmetic operation which creates severe latency and energy bottlenecks during dense matrix multiplications. While GPUs try to alleviate these bottlenecks by executing instructions in parallel arithmetic logic units (ALUs), they still incur substantial overhead from register-file accesses, shared-memory traffic, and general-purpose control logic. To overcome these limitations, ASICs such as Google’s Tensor Processing Unit (TPU) replace general-purpose cores with dedicated Matrix Multiplication Units (MXUs) formed in a systolic array \cite{googleCloudTpuArch}. The TPU illustrates systolic execution on an ASIC, leaving open how NCHW and NHWC affect SRAM banking and PE feeding on an FPGA.
 
-Specialized deep learning accelerators often use systolic arrays to overcome memory-access bottlenecks of traditional Von Neumann processors during dense matrix multiplications. A study by Raja \cite{raja2024systolic} evaluated the three primary systolic array dataflows, namely Weight Stationary (WS), Input Stationary (IS), and Output Stationary (OS), across varying GEMM dimensions $(M \times N \times P)$ using cycle-level simulation, where $M$ represents the rows of the weight and output matrices, $N$ represents the shared inner dimension between weights and inputs, and $P$ represents the columns of the input and output matrices. The study demonstrated that each dataflow maps a distinct operand matrix on the physical PE grid while streaming the remaining dimensions temporally, and showed that total energy consumption is minimized when the two smallest matrix dimensions are mapped spatially onto the array. Specifically, WS pre-loads the $M \times N$ weight matrix into the PE registers while streaming input activations and partial sums along the $P$ dimension, achieving optimal energy efficiency when the weight matrix dimensions are smaller than the temporal input stream.  
+Specialized deep learning accelerators often use systolic arrays to overcome memory-access bottlenecks of traditional Von Neumann processors during dense matrix multiplications. A study by Raja \cite{raja2024systolic} evaluated the three primary systolic array dataflows, namely Weight Stationary (WS), Input Stationary (IS), and Output Stationary (OS), across varying GEMM dimensions $(M \times N \times P)$ using cycle-level simulation, where $M$ represents the rows of the weight and output matrices, $N$ represents the shared inner dimension between weights and inputs, and $P$ represents the columns of the input and output matrices. The study demonstrated that each dataflow maps a distinct operand matrix on the physical PE grid while streaming the remaining dimensions temporally, and showed that total energy consumption is minimized when the two smallest matrix dimensions are mapped spatially onto the array. Specifically, WS pre-loads the $M \times N$ weight matrix into the PE registers while streaming input activations and partial sums along the $P$ dimension, achieving optimal energy efficiency when the weight matrix dimensions are smaller than the temporal input stream. The simulation compares dataflows across matrix sizes, leaving open how NHWC and NCHW affect FPGA performance under the same dataflow.
 
-Among the systolic array dataflows, WS dataflow is well-suited for CNN acceleration because it directly exploits the inherent weight-sharing property of convolutional layers. As shown by the study of Chua et al. \cite{chua2022systolic}, pre-loading filter weights into local PE registers allows the same weights to be reused across multiple sliding-window computations while input activations and partial sums stream rhythmically through the array. By holding weights stationary inside the PEs and only needing one input fetch per array row, or column, rather than per PE, this approach substantially reduces memory accesses and yields high power efficiency and performance density on resource-constrained FPGA hardware.
+Among the systolic array dataflows, WS dataflow is well-suited for CNN acceleration because it directly exploits the inherent weight-sharing property of convolutional layers. As shown by the study of Chua et al. \cite{chua2022systolic}, pre-loading filter weights into local PE registers allows the same weights to be reused across multiple sliding-window computations while input activations and partial sums stream rhythmically through the array. By holding weights stationary inside the PEs and only needing one input fetch per array row, or column, rather than per PE, this approach substantially reduces memory accesses and yields high power efficiency and performance density on resource-constrained FPGA hardware. The evaluation uses a single kernel-fitting design, leaving open how NHWC and NCHW affect SRAM banking and PE feeding.
 
 To capitalize on CNN weight reuse and minimize memory-access bottleneck, we plan to adopt a weight-stationary systolic array dataflow for our FPGA accelerator designs. However, while WS execution manages how weights are contained within the PEs, the overall efficiency remains heavily dependent on how input activations are organized in memory and streamed into the array.
 
@@ -238,9 +239,11 @@ Fu et al. \cite{fu2024high} investigated the effects of tensor layouts on direct
 
 For GPU-based convolution, Wei et al. \cite{https://doi.org/10.1002/cpe.70835} explored specialized memory arrangements and optimizations for Winograd non-fused convolution. The study introduced a tile-united channel-height-width (CNHW) layout alongside techniques such as warp specialization and double-buffered prefetching. Evaluated on two NVIDIA GPU platforms, the implementation achieved speedups of 1.64× and 1.28× over the corresponding cuDNN implementations. Although it does not directly compare NCHW and NHWC, the study illustrates how specialized tensor layouts and memory-access optimizations can improve GPU convolution performance. However, its focus on GPU-specific execution optimizations does not address the architectural trade-offs involved in implementing different data layouts on resource-constrained FPGAs.
 
-The reviewed CPU and GPU studies establish that the relative performance of NCHW and NHWC depends on the target architecture, convolution algorithm, and layer dimensions. However, their findings are primarily based on software execution and processor-specific memory optimizations. They do not account for the constraints of FPGA implementations, particularly the limited on-chip SRAM capacity, memory partitioning, and data movement required to feed a systolic array. Furthermore, the existing FPGA studies do not provide a controlled comparison of NCHW and NHWC mappings using the same systolic array dataflow and hardware configurations.
+The reviewed CPU and GPU studies establish that the relative performance of NCHW and NHWC depends on the target architecture, convolution algorithm, and layer dimensions. However, their findings are primarily based on software execution and processor-specific memory optimizations. They do not account for the constraints of FPGA implementations, particularly the limited on-chip SRAM capacity, memory partitioning, and data movement required to feed a systolic array. HopScotch~\cite{lee2025hopscotch} selects layouts per layer on an NPU, and FEATHER~\cite{tong2024feather} supports switching layouts between layers on an FPGA. Furthermore, the existing FPGA studies do not provide a controlled comparison of NCHW and NHWC mappings using the same systolic array dataflow and hardware configurations.
 
-To address these limitations, this project implements and compares two FPGA-based CNN inference accelerator architectures using NCHW and NHWC implicit im2col mappings with a weight-stationary systolic array on the Nexys Video FPGA. Both architectures use identical external DDR tensor ordering, data types, and processing configurations to ensure a consistent basis for comparison. By evaluating both mappings across different CNN layer dimensions, systolic array sizes, and SRAM capacities, the project aims to determine how data layout affects execution performance, memory utilization, and FPGA resource requirements.
+\begin{samepage}
+To address these limitations, this project implements and compares two FPGA-based CNN inference accelerator architectures using NCHW and NHWC implicit im2col mappings with a weight-stationary systolic array on the Nexys Video FPGA. Both architectures use identical external DDR tensor ordering, data types, and processing configurations to ensure a consistent basis for comparison. By evaluating both mappings across different CNN layer dimensions, systolic array sizes, and SRAM capacities, the project aims to determine how data layout affects execution performance, memory utilization, and FPGA resource requirements.\par
+\end{samepage}
 
 \cleardoublepage{}
 
@@ -249,7 +252,7 @@ To address these limitations, this project implements and compares two FPGA-base
 
 \section{Problem Statement}
 
-Despite extensive studies on CNN accelerators, systolic arrays, and tensor data layouts, limited research has explored the performance trade-offs between NCHW and NHWC mappings in FPGA-based weight-stationary systolic arrays using implicit im2col. There remains a lack of systematic evaluations on resource-constrained FPGA platforms, particularly in understanding how these mappings affect execution performance, memory efficiency, hardware resource utilization, and energy consumption across varying CNN layer dimensions and hardware configurations. This leaves a gap in determining the conditions under which each mapping is more efficient for FPGA-based CNN inference acceleration.
+Despite extensive studies on CNN accelerators, systolic arrays, and tensor data layouts, limited research has explored the performance trade-offs between NCHW and NHWC mappings in FPGA-based weight-stationary systolic arrays using implicit im2col. FEATHER supports on-chip data reordering~\cite{tong2024feather}, and Wang and Zhao optimize DDR address mapping~\cite{wang2025improved}. In this study, each accelerator uses one fixed mapping. Both use the same external DDR tensor order and differ in their on-chip input organization and feeding logic. There remains a lack of systematic evaluations on resource-constrained FPGA platforms, particularly in understanding how these mappings affect execution performance, memory efficiency, hardware resource utilization, and energy consumption across varying CNN layer dimensions and hardware configurations. This leaves a gap in determining the conditions under which each mapping is more efficient for FPGA-based CNN inference acceleration.
 
 \section{Objectives of the Project}
 \label{section:sec_obj}
@@ -269,9 +272,9 @@ In this project, we have the following objectives:
         \item Estimated maximum frequency;
         \item Estimated FPGA power and energy.
     \end{itemize}
-    This objective will be fulfilled when both architectures complete the planned experiments and all specified performance metrics are successfully measured and recorded across the tested configurations.
+    This objective will be fulfilled when both architectures complete the planned experiments and all specified performance metrics are successfully reported for the applicable test cases, with power and energy estimated for the selected SAIF cases.
 
-    \item \textbf{Identify and analyze the architectural trade-offs} between NCHW and NHWC mappings to determine the layer dimensions and hardware configurations under which each architecture achieves better performance, memory efficiency, and hardware resource utilization. The objective is successfully fulfilled when a comparative analysis identifies the conditions under which each architecture performs better or worse in terms of execution performance, memory efficiency, and hardware resource utilization, supported by the collected experimental results.
+    \item \textbf{Identify and analyze the architectural trade-offs} between NCHW and NHWC mappings to determine the layer dimensions and hardware configurations under which each architecture achieves better performance, memory efficiency, and hardware resource utilization. The objective is successfully fulfilled when a comparative analysis identifies the conditions under which each architecture performs better or worse in terms of execution performance, memory efficiency, and hardware resource utilization, supported by the collected experimental results. Higher values are preferred for PE utilization and estimated maximum frequency. Lower values are preferred for the other metrics.
 \end{enumerate}
 
 \section{Scopes and Limitations}
@@ -585,11 +588,14 @@ measurement window.
 
 This section describes the combined layer-dimension and hardware-configuration sweeps that will
 be done on both architectures. Each layer shape in Table~\ref{tab:layer-sweeps} will be tested on
-each hardware configuration in Table~\ref{tab:hardware-sweep}. The same uniformly distributed random tensors
-will be tested to ensure fairness in comparison. We will save the input and kernel tensors for
+each hardware configuration in Table~\ref{tab:hardware-sweep}. The same random tensors
+will be tested to ensure fairness in comparison. Each value will be drawn uniformly from the
+input and kernel's range, \([-128, 127]\). We will save the input and kernel tensors for
 each case and record the random seed used to generate them. All cases have padding at 0, dilation
 at 1, and stride at 1. The split of 1:1:4 between the input, kernel, and output SRAMs in
-Table~\ref{tab:common-configurations} will also apply. These sweeps will show us where each
+Table~\ref{tab:common-configurations} will also apply.
+
+These sweeps will show us where each
 architecture leads in power, energy, latency, and cycle count. Input and output channel counts
 receive the finest sweep because they directly affect PE utilization. We expect NCHW to use fewer
 core cycles at low input-channel counts because it can distribute kernel taps across PE rows. We
@@ -646,6 +652,11 @@ counts, while varying SRAM capacity tests whether larger tiles reduce repeated o
     \caption{Hardware configurations}
     \label{tab:hardware-sweep}
 \end{table}
+
+On the 10~×~10 array with 15~KiB SRAM, we expect NHWC to use fewer full-layer
+cycles at 10 input and 10 output channels for an 8~×~8 input with a 3~×~3 kernel and for a
+32~×~32 input with a 1~×~1 kernel. We will compare each case with the 32~×~32 input and
+3~×~3 kernel at the same channel counts to test whether the lead changes.
 
 The 144 layer shapes and 15 hardware configurations give 2,160 cases per architecture. Then, with
 two architectures and two clock conditions to test on, we get up to 8,640 board cases.
@@ -941,6 +952,7 @@ the model’s input scale, rounding, and clipping to the quantized range. The sa
 be used for both architectures and clock conditions.
 
 \section{Metrics and Paired Analysis}\label{sec:MetricsAndPairedAnalysis}
+\enlargethispage{\baselineskip}
 
 We will first verify the correctness of our architectures by checking the FPGA outputs of the
 sweeps and model benchmarks against separate integer references generated via Python. These
@@ -958,8 +970,14 @@ channel pairs of 3 \(\to\) 10, 3 \(\to\) 11, 10 \(\to\) 10, and 11 \(\to\) 10 to
 PE column boundary for output-channel tiles and the PE row boundary for input-channel blocks.
 We will also test a 32~×~32 input with a 7~×~7 kernel and 10 input and output channels at both
 15~KiB and 7.5~KiB to check whether SRAM capacity affects timing variability for a larger kernel.
-We will check the spread of full-layer cycle counts within each pilot case. If the counts show
-little variation, we will reduce the number of timed runs to 50 for each sweep case, architecture,
+We will report the minimum and maximum full-layer cycle counts for each pilot case, architecture,
+and clock condition. We will calculate the percentage spread using the equation below.
+\[
+  \text{Spread (\%)} = 100 \times \frac{C_{\max} - C_{\min}}{C_{\min}},
+\]
+where \(C_{\min}\) and \(C_{\max}\) are the minimum and maximum full-layer cycle counts
+observed across the timed runs for that pilot condition. If the spread is less than 1\% in every
+pilot condition, we will reduce the number of timed runs to 50 for each sweep case, architecture,
 and clock condition, matching the number of timed runs per test image in the model benchmarks.
 
 For the model benchmarks, latency measurement will be from the first layer descriptor's
@@ -1044,7 +1062,8 @@ report the absolute difference in the metric's original units.
 We will also compare cycle counts and latency at the common 20~MHz clock and at each build’s
 estimated maximum frequency. We will favor lower cycles, latency, resource use, estimated
 energy, and higher PE utilization. We will use the cycle phases, output tile counts, and stalls to explain
-the differences between NCHW and NHWC.
+the differences between NCHW and NHWC and check whether the results support the expectations in
+Section~\ref{sec:Sweeps}.
 
 \cleardoublepage{}
 
@@ -1199,9 +1218,9 @@ Across the entire network, shown in Figure~\ref{fig:cyclecount}, NHWC requires 3
 \section{Latency, Estimated Power, and Estimated Energy}
 \label{section:sec05_04}
 
-To assess post-synthesis end-to-end execution efficiency, latency, estimated power, and total inference energy were evaluated at both the 20 MHz common baseline clock and each architecture's respective estimated $F_{\max}$. Specifically, latency is computed from the start-to-done RTL cycle count and clock period, power is estimated in Vivado using Switching Activity Interchange Format (SAIF) capture from post-synthesis functional simulation, and total energy is calculated as the product of estimated power and latency.
+To assess post-synthesis end-to-end execution efficiency, latency, estimated power, and total inference energy were evaluated at both the 20 MHz common baseline clock and each architecture's respective post-synthesis estimated $F_{\max}$. Specifically, latency is computed from the start-to-done RTL cycle count and clock period, power is estimated in Vivado using Switching Activity Interchange Format (SAIF) capture from post-synthesis functional simulation, and total energy is calculated as the product of estimated power and latency.
 
-As shown in Table~\ref{tab:latency_mnist}, NCHW achieves a 27.31\% lower latency ($1.38\times$ speedup) at the common 20 MHz clock, reflecting its lower whole-model cycle count. When evaluated at each respective estimated $F_{\max}$, NCHW maintains a 4.48\% advantage ($1.05\times$ speedup) against NHWC.
+As shown in Table~\ref{tab:latency_mnist}, NHWC incurs 37.58\% higher end-to-end latency relative to NCHW at the common 20~MHz clock, directly reflecting its higher whole-model cycle count under the fixed-latency memory model. When evaluated at each respective implementation's estimated $F_{\max}$, NHWC's higher operating frequency narrows the gap, leaving NHWC with only 4.69\% higher latency than NCHW.
 
 \begin{table}[H]
 \centering
@@ -1221,7 +1240,7 @@ As shown in Table~\ref{tab:latency_mnist}, NCHW achieves a 27.31\% lower latency
 \label{tab:latency_mnist}
 \end{table}
 
-Table~\ref{tab:power_mnist} shows that NCHW draws 0.74\% less total estimated power at the common 20 MHz clock due to lower dynamic switching activity. Operating at each respective estimated $F_{\max}$, NCHW widens this power savings to 5.44\% over NHWC, driven by its lower clock frequency.
+Table~\ref{tab:power_mnist} shows that NHWC draws 0.74\% more total estimated power than NCHW at the common 20~MHz clock due to slightly higher dynamic switching activity. Operating at each respective estimated $F_{\max}$, NHWC requires 5.76\% more total estimated power relative to NCHW, driven by the increased dynamic power dissipation at NHWC's higher clock frequency.
 
 \begin{table}[H]
 \centering
@@ -1241,7 +1260,9 @@ Table~\ref{tab:power_mnist} shows that NCHW draws 0.74\% less total estimated po
 \label{tab:power_mnist}
 \end{table}
 
-From Table~\ref{tab:energy_mnist}, NCHW consumes 27.85\% less estimated total energy ($1.39\times$ reduction) at the common 20 MHz clock, combining its lower latency and power dissipation. At each respective estimated $F_{\max}$, NCHW retains a 9.68\% energy advantage ($1.11\times$ reduction) over NHWC.
+From Table~\ref{tab:energy_mnist}, NHWC consumes 38.62\% more estimated total energy than NCHW at the common 20~MHz clock. However, because both designs share an identical 123~mW static power floor, static energy ($Power_{static} \times latency$) accounts for approximately 90\% of total energy, causing the total-energy gap to mostly repeat the 37.58\% latency difference.
+
+Isolating dynamic energy ($Power_{dynamic} \times latency$) to evaluate switching activity independently of static leakage reveals that NHWC dissipates 0.093~mJ or 60.34\% more dynamic energy compared to 0.058~mJ for NCHW at 20~MHz. At each respective estimated $F_{\max}$, higher operating frequencies compress static energy to 0.466~mJ for NHWC and 0.445~mJ for NCHW, leaving NHWC with 10.74\% higher total energy and 56.90\% higher dynamic energy.
 
 \begin{table}[H]
 \centering
@@ -1275,7 +1296,7 @@ The preliminary evaluation confirms the functional correctness and hardware feas
 
 \section{Gantt Chart}
 
-The project is organized into major tasks and corresponding subtasks, with each member assigned to specific aspects of the accelerator design, implementation, integration, and evaluation. The project is planned to span 16 weeks, with the halfway milestone scheduled at the end of Week 8. The initial phase focuses on implementing the NCHW and NHWC accelerator architectures in RTL, followed by their integration, debugging, and functional verification on the Nexys Video FPGA. The succeeding phases cover the preparation and quantization of the MNIST CNN, integration and deployment of the complete CNN inference system, and the execution of experimental test sweeps across different CNN layer dimensions and hardware configurations. The latter part of the timeline focuses on benchmarking both MNIST and All-CNN-C models, collecting and analyzing hardware performance measurements, and finalizing the thesis manuscript and defense materials. A buffer week is allocated at Week 16 to accommodate unforeseen delays and provide additional time to complete, refine, or improve the remaining project deliverables.
+The project is organized into major tasks and corresponding subtasks, with each member assigned to specific aspects of the accelerator design, implementation, integration, and evaluation. The project is planned to span 16 weeks, with the halfway milestone scheduled at the end of Week 8. The initial phase focuses on implementing the NCHW and NHWC accelerator architectures in RTL, followed by their integration, debugging, and functional verification on the Nexys Video FPGA. The succeeding phases cover the preparation and quantization of the MNIST CNN, integration and deployment of the complete CNN inference system, and the execution of experimental test sweeps across different CNN layer dimensions and hardware configurations. The latter part of the timeline focuses on benchmarking both MNIST and All-CNN-C models, collecting and analyzing hardware performance measurements, and finalizing the thesis manuscript and defense materials. A buffer week is allocated in Week 16 to accommodate unforeseen delays and provide additional time to complete, refine, or improve the remaining project deliverables.
 
 \begin{figure} [H]
     \centering
