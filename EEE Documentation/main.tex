@@ -1199,9 +1199,9 @@ Across the entire network, shown in Figure~\ref{fig:cyclecount}, NHWC requires 3
 \section{Latency, Estimated Power, and Estimated Energy}
 \label{section:sec05_04}
 
-To assess post-synthesis end-to-end execution efficiency, latency, estimated power, and total inference energy were evaluated at both the 20 MHz common baseline clock and each architecture's respective estimated $F_{\max}$. Specifically, latency is computed from the start-to-done RTL cycle count and clock period, power is estimated in Vivado using Switching Activity Interchange Format (SAIF) capture from post-synthesis functional simulation, and total energy is calculated as the product of estimated power and latency.
+To assess post-synthesis end-to-end execution efficiency, latency, estimated power, and total inference energy were evaluated at both the 20 MHz common baseline clock and each architecture's respective post-synthesis estimated $F_{\max}$. Specifically, latency is computed from the start-to-done RTL cycle count and clock period, power is estimated in Vivado using Switching Activity Interchange Format (SAIF) capture from post-synthesis functional simulation, and total energy is calculated as the product of estimated power and latency.
 
-As shown in Table~\ref{tab:latency_mnist}, NCHW achieves a 27.31\% lower latency ($1.38\times$ speedup) at the common 20 MHz clock, reflecting its lower whole-model cycle count. When evaluated at each respective estimated $F_{\max}$, NCHW maintains a 4.48\% advantage ($1.05\times$ speedup) against NHWC.
+As shown in Table~\ref{tab:latency_mnist}, NHWC incurs 37.58\% higher end-to-end latency relative to NCHW at the common 20~MHz clock, directly reflecting its higher whole-model cycle count under the fixed-latency memory model. When evaluated at each respective implementation's estimated $F_{\max}$, NHWC's higher operating frequency narrows the gap, leaving NHWC with only 4.69\% higher latency than NCHW.
 
 \begin{table}[H]
 \centering
@@ -1221,7 +1221,7 @@ As shown in Table~\ref{tab:latency_mnist}, NCHW achieves a 27.31\% lower latency
 \label{tab:latency_mnist}
 \end{table}
 
-Table~\ref{tab:power_mnist} shows that NCHW draws 0.74\% less total estimated power at the common 20 MHz clock due to lower dynamic switching activity. Operating at each respective estimated $F_{\max}$, NCHW widens this power savings to 5.44\% over NHWC, driven by its lower clock frequency.
+Table~\ref{tab:power_mnist} shows that NHWC draws 0.74\% more total estimated power than NCHW at the common 20~MHz clock due to slightly higher dynamic switching activity. Operating at each respective estimated $F_{\max}$, NHWC requires 5.76\% more total estimated power relative to NCHW, driven by the increased dynamic power dissipation at NHWC's higher clock frequency.
 
 \begin{table}[H]
 \centering
@@ -1241,7 +1241,9 @@ Table~\ref{tab:power_mnist} shows that NCHW draws 0.74\% less total estimated po
 \label{tab:power_mnist}
 \end{table}
 
-From Table~\ref{tab:energy_mnist}, NCHW consumes 27.85\% less estimated total energy ($1.39\times$ reduction) at the common 20 MHz clock, combining its lower latency and power dissipation. At each respective estimated $F_{\max}$, NCHW retains a 9.68\% energy advantage ($1.11\times$ reduction) over NHWC.
+From Table~\ref{tab:energy_mnist}, NHWC consumes 38.62\% more estimated total energy than NCHW at the common 20~MHz clock. However, because both designs share an identical 123mW static power floor, static energy ($Power_{static} \times latency$) accounts for approximately 90\% of total energy, causing the total-energy gap to mostly repeat the 37.58\% latency difference. 
+
+Isolating dynamic energy ($Power_{dynamic} \times latency$) to evaluate switching activity independently of static leakage reveals that NHWC dissipates 0.093mJ or 60.34\% more dynamic energy compared to 0.058mJ for NCHW at 20~MHz. At each respective estimated F, higher operating frequencies compress static energy to 0.466mJ for NHWC and 0.445mJ for NCHW, leaving NHWC with 10.74\% higher total energy and 56.90\% higher dynamic energy.
 
 \begin{table}[H]
 \centering
