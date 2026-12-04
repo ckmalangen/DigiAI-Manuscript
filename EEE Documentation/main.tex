@@ -33,6 +33,18 @@
 \usepackage{circuitikz}
 \usepackage[backend=bibtex,bibstyle=ieee,citestyle=numeric-comp]{biblatex}
 \addbibresource{bibfile.bib}
+% The BibTeX fallback can leave the previous citation list unset.
+\makeatletter
+\iftoggle{blx@bibtex}
+  {\appto\blx@bblend{%
+     \ifcsundef{blx@lastcites@\the\c@refsection}
+       {\ifcsdef{blx@prelim@lastcites@\the\c@refsection}
+          {\global\csletcs{blx@lastcites@\the\c@refsection}
+                          {blx@prelim@lastcites@\the\c@refsection}}
+          {}}
+       {}}}
+  {}
+\makeatother
 \usepackage{pgfplots}
 %\usepackage{arydshln}
 \pgfplotsset{width=7cm,compat=1.5.1}
@@ -649,9 +661,9 @@ counts, while varying SRAM capacity tests whether larger tiles reduce repeated o
 The 144 layer shapes and 15 hardware configurations give 2,160 cases per architecture. Then, with
 two architectures and two clock conditions to test on, we get up to 8,640 board cases.
 
-We will record the time required to generate each bitstream, including synthesis and implementation.
-During the timing pilot in Section~\ref{sec:MetricsAndPairedAnalysis}, we will also record the wall-clock
-time per board case, including operand loading, warm-ups, timed runs, and result collection. We will use
+We will record the time required to generate each bitstream. During the timing pilot in
+Section~\ref{sec:MetricsAndPairedAnalysis}, we will also record the wall-clock time per board case,
+including tensor preloading to DDR, warm-up runs, timed runs, and collection of results. We will use
 these measurements and the repetition count selected after the pilot to estimate the total time needed
 for the combined sweep.
 
