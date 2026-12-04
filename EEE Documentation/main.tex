@@ -217,7 +217,7 @@ Similarly, SpykSim \cite{zhao2025spyksim} evaluated three feature-map layouts: c
 \begin{figure} [H]
     \centering
     \includegraphics[scale=0.3]{figures/dramstorageorders.png}
-    \caption{Comparison of DRAM storage orders for 3D feature maps under three layout strategies. (a) CHW, (b) HWC and (c) HCW from Zhang et al. \cite{zhao2025spyksim}}
+    \caption{Comparison of DRAM storage orders for 3D feature maps under three layout strategies. (a) CHW, (b) HWC and (c) HCW from Zhao et al. \cite{zhao2025spyksim}}
     \label{fig:dramstorageorders}
 \end{figure}
 
@@ -282,7 +282,9 @@ The study will examine the effects of CNN layer dimensions, including input chan
 
 The architectures will be evaluated using two CNN benchmarks: a Modified National Institute of Standards and Technology (MNIST) CNN and All-CNN-C for CIFAR-10. Both models will be trained, calibrated, and quantized before FPGA deployment. Evaluation metrics will include functional correctness, execution latency, clock cycles, PE utilization, peak on-chip SRAM occupancy, FPGA resource utilization, estimated maximum frequency, and estimated FPGA power and energy. Measurements will be conducted at a common frequency and at each hardware build's estimated maximum frequency.
 
-The study is limited to NCHW and NHWC mappings using implicit im2col and weight-stationary systolic arrays. It will not cover other tensor layouts, dataflows, convolution-lowering methods, numerical formats, or FPGA platforms. Layer-dimension experiments will use predetermined configurations with no padding, unit stride, and unit dilation, while model benchmarks will follow their respective network architectures.
+The study is limited to NCHW and NHWC mappings using implicit im2col and weight-stationary systolic arrays. It will not cover other tensor layouts, dataflows, convolution-lowering methods, numerical formats, or FPGA platforms. Layer-dimension experiments will use predetermined configurations with no padding, unit stride, and unit dilation, while model benchmarks will follow their respective network architectures. Consequently, the study will not evaluate the effects of varying convolution strides and padding configurations, which may influence the memory access patterns and performance of the two mapping architectures.
+
+Additionally, the two architectures may differ in their internal control logic and implementation complexity beyond their respective tensor mappings. For instance, the NCHW architecture employs a crossbar, two activation buffer slots, and a bank scheduler, whereas the NHWC architecture uses per-row counters. Consequently, differences in estimated maximum operating frequency may reflect not only the effects of tensor mapping but also the architectural structures, implementation decisions, and degree of timing optimization applied to each design. Therefore, the results should be interpreted as a comparison of the two implemented mapping architectures rather than an isolated comparison of NCHW and NHWC tensor layouts. To limit the effect of these implementation differences, performance comparisons will primarily use a common operating frequency, provided that both architectures can operate reliably at this frequency. Measurements at each architecture's estimated maximum frequency will be reported separately to characterize their respective timing capabilities.
 
 For practical CNN evaluation, FPGA inference will use test images for each model, while model accuracy will be assessed using the complete test datasets in software. FPGA power and energy will only be estimated using post-route SAIF activity and Vivado's Power Analysis Report. Thus, the findings may not directly generalize to other FPGA devices, ASICs, or commercial CNN accelerators.
 
