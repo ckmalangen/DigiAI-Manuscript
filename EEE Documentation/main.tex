@@ -178,7 +178,40 @@ Optimizing CNN inference and training requires designing compute dataflow that s
 
 Traditional computing platforms such as CPUs and GPUs are fundamentally constrained by the Von Neumann bottleneck when executing large-scale deep learning workloads. In Von Neumann architectures, processing units and memory are decoupled across a shared data pathway, forcing processors to repeatedly fetch operands and write back intermediate results for every arithmetic operation which creates severe latency and energy bottlenecks during dense matrix multiplications. While GPUs try to alleviate these bottlenecks by executing instructions in parallel arithmetic logic units (ALUs), they still incur substantial overhead from register-file accesses, shared-memory traffic, and general-purpose control logic. To overcome these limitations, ASICs such as Google’s Tensor Processing Unit (TPU) replace general-purpose cores with dedicated Matrix Multiplication Units (MXUs) formed in a systolic array \cite{googleCloudTpuArch}. The TPU illustrates systolic execution on an ASIC, leaving open how NCHW and NHWC affect SRAM banking and PE feeding on an FPGA.
 
-Specialized deep learning accelerators often use systolic arrays to overcome memory-access bottlenecks of traditional Von Neumann processors during dense matrix multiplications. A study by Raja \cite{raja2024systolic} evaluated the three primary systolic array dataflows, namely Weight Stationary (WS), Input Stationary (IS), and Output Stationary (OS), across varying GEMM dimensions $(M \times N \times P)$ using cycle-level simulation, where $M$ represents the rows of the weight and output matrices, $N$ represents the shared inner dimension between weights and inputs, and $P$ represents the columns of the input and output matrices. The study demonstrated that each dataflow maps a distinct operand matrix on the physical PE grid while streaming the remaining dimensions temporally, and showed that total energy consumption is minimized when the two smallest matrix dimensions are mapped spatially onto the array. Specifically, WS pre-loads the $M \times N$ weight matrix into the PE registers while streaming input activations and partial sums along the $P$ dimension, achieving optimal energy efficiency when the weight matrix dimensions are smaller than the temporal input stream. The simulation compares dataflows across matrix sizes, leaving open how NHWC and NCHW affect FPGA performance under the same dataflow.
+Specialized deep learning accelerators often use systolic arrays to overcome memory-access bottlenecks of traditional Von Neumann processors during dense matrix multiplications. A study by Raja \cite{raja2024systolic} evaluated the three primary systolic array dataflows, namely Weight Stationary (WS), Input Stationary (IS), and Output Stationary (OS), across varying GEMM dimensions $(M \times N \times P)$ using cycle-level simulation, where $M$ represents the rows of the weight and output matrices, $N$ represents the shared inner dimension between weights and inputs, and $P$ represents the columns of the input and output matrices. The study demonstrated that each dataflow maps a distinct operand matrix on the physical PE grid while streaming the remaining dimensions temporally, and showed that total energy consumption is minimized when the two smallest matrix dimensions are mapped spatially onto the array. Specifically, WS pre-loads the $M \times N$ weight matrix into the PE registers while streaming input activations and partial sums along the $P$ dimension, achieving optimal energy efficiency when the weight matrix dimensions are smaller than the temporal input stream. The simulation compares dataflows across matrix sizes, leaving open how NHWC and NCHW affect FPGA performance under the same dataflow. Figure~\ref{fig:weight-stationary-dataflow} illustrates the weight-stationary dataflow cycle by cycle in a $2 \times 2$ PE array, with the weights $A$, $B$, $C$, $D$ held in place, input activations 1, 2, 3, 4 moving down, and partial sums $a$, $b$, $c$, $d$ moving to the right. Equation~\eqref{eq:weight-stationary-multiplication} shows the matrix multiplication operation in action on Figure~\ref{fig:weight-stationary-dataflow}.
+
+\begingroup
+\setlength{\intextsep}{6pt plus 1pt minus 1pt}
+\begin{figure}[H]
+    \centering
+    % Clip out the source's multiplication sketch and center the cycle rows at a common scale.
+    \resizebox{.77\linewidth}{!}{%
+        \begin{tabular}{@{}c@{}}
+            \begin{tikzpicture}[x=1bp,y=1bp,baseline]
+                % Keep the skew callout above the cutout for the two setup arrows.
+                \path[use as bounding box] (0,0) rectangle (1805,1120);
+                \clip (170,0) -- (1805,0) -- (1805,1120) -- (0,1120)
+                    -- (0,780) -- (170,780) -- cycle;
+                \node[anchor=south west,inner sep=0,outer sep=0] at (0,0)
+                    {\includegraphics[trim=875bp 555bp 85bp 0bp,clip]{figures/weight-stationary-systolic-array.png}};
+            \end{tikzpicture} \\[6bp]
+            \includegraphics[trim=75bp 0bp 95bp 1150bp,clip]{figures/weight-stationary-systolic-array.png}
+        \end{tabular}%
+    }
+    \caption[Visualization of the weight-stationary dataflow]{Visualization of the weight-stationary dataflow from \cite{emjzero2025weightstationary}}
+    \label{fig:weight-stationary-dataflow}
+    % Keep the numbered equation below the caption in the same unbreakable block.
+    \setlength{\abovedisplayskip}{8pt}
+    \setlength{\abovedisplayshortskip}{8pt}
+    \begin{equation}
+        \label{eq:weight-stationary-multiplication}
+        \begin{bmatrix} A & B \\ C & D \end{bmatrix}
+        \begin{bmatrix} 1 & 2 \\ 3 & 4 \end{bmatrix}
+        =
+        \begin{bmatrix} a & b \\ c & d \end{bmatrix}
+    \end{equation}
+\end{figure}
+\endgroup
 
 Among the systolic array dataflows, WS dataflow is well-suited for CNN acceleration because it directly exploits the inherent weight-sharing property of convolutional layers. As shown by the study of Chua et al. \cite{chua2022systolic}, pre-loading filter weights into local PE registers allows the same weights to be reused across multiple sliding-window computations while input activations and partial sums stream rhythmically through the array. By holding weights stationary inside the PEs and only needing one input fetch per array row, or column, rather than per PE, this approach substantially reduces memory accesses and yields high power efficiency and performance density on resource-constrained FPGA hardware. The evaluation uses a single kernel-fitting design, leaving open how NHWC and NCHW affect SRAM banking and PE feeding.
 
@@ -213,7 +246,7 @@ FEATHER  \cite{tong2024feather} is a reconfigurable neural network accelerator i
 
 Wang and Zhao \cite{wang2025improved} proposed an optimized DDR address mapping strategy for FPGA-based CNN accelerators to reduce memory row conflicts. The authors evaluated their approach using YOLOv2, VGG16, and AlexNet on a Xilinx KCU1500 FPGA, achieving up to 21\% fewer row conflicts and 17\% higher throughput. Although the study discusses both NCHW and NHWC access patterns, its implementation primarily focuses on optimizing NCHW. Consequently, it does not provide a direct performance comparison of two accelerator architectures implementing the respective layouts. Nevertheless, the study highlights how data organization and DDR access patterns influence FPGA accelerator performance.
 
-Similarly, SpykSim \cite{zhao2025spyksim} evaluated three feature-map layouts: channel-first (CHW), channel-last (HWC), and channel-middle (HCW). Figure 2.3 shows the comparison of DRAM storage orders for 3D feature maps under the three layout strategies. Using DRAMsim3, the study analyzed their effects on DRAM access efficiency and found that HCW achieved the fewest DRAM accesses with an output-stationary dataflow. It also introduced multi-bank input buffering with ping-pong scheduling to improve data reuse. However, the evaluation focuses on DRAM access behavior in spiking CNN accelerators rather than the on-chip memory organization of conventional CNN accelerators. Furthermore, its output-stationary dataflow differs from the weight-stationary approach considered in this project. Thus, the study does not establish how these layouts affect data delivery and processing efficiency in weight-stationary systolic arrays.
+Similarly, SpykSim \cite{zhao2025spyksim} evaluated three feature-map layouts: channel-first (CHW), channel-last (HWC), and channel-middle (HCW). Figure~\ref{fig:dramstorageorders} shows the comparison of DRAM storage orders for 3D feature maps under the three layout strategies. Using DRAMsim3, the study analyzed their effects on DRAM access efficiency and found that HCW achieved the fewest DRAM accesses with an output-stationary dataflow. It also introduced multi-bank input buffering with ping-pong scheduling to improve data reuse. However, the evaluation focuses on DRAM access behavior in spiking CNN accelerators rather than the on-chip memory organization of conventional CNN accelerators. Furthermore, its output-stationary dataflow differs from the weight-stationary approach considered in this project. Thus, the study does not establish how these layouts affect data delivery and processing efficiency in weight-stationary systolic arrays.
 
 \begin{figure} [H]
     \centering
