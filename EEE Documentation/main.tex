@@ -91,9 +91,9 @@ Collette Mala\~{n}gen\\ 2023-03303\\ \emph{BS Computer Engineering}
 Adelson Chua
 }
 \othermembers{
+Carl Aries Oliva\\
 Jose Francois Abedejos\\
-Allen Jason Tan\\
-Carl Aries Oliva
+Allen Jason Tan
 }
 \numberofmembers{6}
 
@@ -133,7 +133,7 @@ Artificial Intelligence (AI) has become a foundational technology across modern 
 
 An Artificial Neural Network (ANN) is a computational model used for deep learning systems consisting of interconnected artificial neurons that imitate the neurons in human brains and forms layers to learn with pattern recognition from training data \cite{han2018ann}. Among different neural network architectures, Convolutional Neural Networks (CNNs) have emerged as the standard for vision and spatial tasks due to their high feature-extraction capability \cite{reza2026comprehensive}. However, CNN inference and training requires intensive multiply-accumulate (MAC) operations, where input activations are multiplied by filter weights and accumulated into partial sums to measure how strongly spatial patterns match each feature filter, which overwhelm standard general-purpose Central Processing Units (CPUs) \cite{lecun2015deep}. In order to handle the computational load and accelerate deep learning tasks, specialized machine learning accelerators have been developed. Although these accelerators can reach high peak compute density, they lose efficiency because of memory bottlenecks since energy consumption and execution latency are dominated by off-chip and on-chip memory accesses rather than arithmetic computations \cite{chen2020survey}. Consequently, studies regarding architectural optimizations focus on exploiting data reuse to minimize data movement.
 
-When developing specialized ML accelerators, Field-Programmable Gate Arrays (FPGAs) provide a reconfigurable hardware platform well-suited for implementing custom architectures under strict area, power, and memory constraints. Unlike Graphics Processing Units (GPUs) which rely on fixed memory hierarchies and large off-chip capacities, FPGAs allow direct customization of both compute datapaths and on-chip memory \cite{ma2018optimizing}. Furthermore, this reconfigurability enables rapid hardware prototyping, allowing distinct accelerator designs to be deployed directly onto physical silicon and evaluated end-to-end without the prohibitive fabrication costs and long development time of Application-Specific Integrated Circuits (ASICs) \cite{boutros2025fpga}.
+When developing specialized ML accelerators, Field-Programmable Gate Arrays (FPGAs) provide a reconfigurable hardware platform well-suited for implementing custom architectures under strict area, power, and memory constraints. Unlike general-purpose CPUs and Graphics Processing Units (GPUs) which rely on fixed memory hierarchies and large off-chip capacities, FPGAs allow direct customization of both compute datapaths and on-chip memory. Furthermore, this reconfigurability enables rapid hardware prototyping, allowing distinct accelerator designs to be deployed directly onto physical silicon and evaluated end-to-end without the prohibitive fabrication costs and long development time of Application-Specific Integrated Circuits (ASICs) \cite{boutros2025fpga}.
 
 In CNNs, convolution scales from simple two-dimensional (2D) matrices up to four-dimensional (4D) tensors across inputs, weights, and outputs as can be seen in figure~\ref{fig:4d}. A single 2D spatial feature map is convolved with a 2D kernel to produce a single 2D output map. Stacking multiple 2D arrays creating channels (C) expands a single input image into a three-dimensional (3D) Input Feature Map (IFMap), which is paired one-to-one with a 3D filter containing one 2D kernel per input channel. Convolving each channel independently and summing the resulting arrays elementwise collapses the channels into a 2D output channel. Applying multiple distinct 3D filters (K) to the same input image generates a stack of K output channels that form a complete 3D Output Feature Map (OFMap), while grouping those K filters together establishes a 4D weight tensor. Finally, processing a batch of N input images simultaneously extends both the IFMap and OFMap into 4D tensors, indexed by batch size, channel, height, and width, yielding an equal number of output images as input images.
 
@@ -1147,7 +1147,7 @@ Post-synthesis resource utilization on the Artix-7 XC7A200T FPGA is summarized i
 
 The NHWC architecture achieves substantially lower hardware overhead across every resource category, requiring 65.2\% fewer LUTs, 41.7\% fewer flip-flops, 33.3\% fewer BRAM tiles, and 46.5\% fewer DSPs than NCHW. This difference comes from the activation-feeding architectures detailed in Section~\ref{sec:Architectures} where NHWC maps each input channel to a fixed PE row via simple skewed address offsets while NCHW requires per-row bank and word address calculation, dynamic bank-conflict resolution logic, dual activation vector slots, and a crossbar interconnect.
 
-Since the NCHW iplementation central scheduler bank-service and address-planning logic constrains its critical path, NHWC attains a 31.4\% higher estimated $F_{\max}$ as seen in Table~\ref{tab:fmax_comparison}.
+Since the NCHW iplementation's central scheduler bank-service and address-planning logic constrains its critical path, NHWC attains a 31.4\% higher estimated $F_{\max}$ as seen in Table~\ref{tab:fmax_comparison}.
 
 \begin{table}[H]
 \centering
@@ -1253,7 +1253,7 @@ A similar trend as Dense32 can be seen in Dense10, as seen in Table~\ref{tab:cyc
 \label{tab:cycles_dense10}
 \end{table}
 
-Across the entire network, shown in Figure~\ref{fig:cyclecount}, NHWC requires 36,184 additional cycles or 37.58\% more total cycles than NCHW under the fixed-latency memory model. Ultimately, NCHW's 38,192-cycle core execution savings on the spatial Conv16 layer outweigh NHWC's combined 1,918-cycle total advantage across the dense layers as well as NCHW's higher planning overhead.
+Across the entire network, shown in Figure~\ref{fig:cyclecount}, NHWC requires 36,184 additional cycles or 37.58\% more total cycles relative to NCHW implementation under the fixed-latency memory model. Ultimately, NCHW's 38,192-cycle core execution savings on the spatial Conv16 layer outweigh NHWC's combined 1,918-cycle total advantage across the dense layers as well as NCHW's higher planning overhead.
 \begin{figure} [H]
     \centering
     \includegraphics[scale=0.7]{figures/results/cyclecount.png}
