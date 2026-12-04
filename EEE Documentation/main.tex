@@ -254,9 +254,42 @@ the performance trade-offs between NCHW and NHWC in
 resource-constrained FPGA-based CNN accelerators.
 
 
-\begin{samepage}
-To address these limitations, this project implements and compares two FPGA-based CNN inference accelerator architectures using NCHW and NHWC implicit im2col mappings with a weight-stationary systolic array on the Nexys Video FPGA. Both architectures use identical external DDR tensor ordering, data types, and processing configurations to ensure a consistent basis for comparison. By evaluating both mappings across different CNN layer dimensions, systolic array sizes, and SRAM capacities, the project aims to determine how data layout affects execution performance, memory utilization, and FPGA resource requirements.\par
-\end{samepage}
+\section{Synthesis of Related Work}
+\label{section:sec02_04}
+
+The reviewed studies establish that CNN accelerator performance 
+depends not only on the computation dataflow but also on how 
+tensor data is organized in memory and delivered to the 
+processing elements. Studies on systolic array dataflows 
+demonstrate the benefits of weight-stationary execution in 
+exploiting weight reuse and reducing memory accesses. 
+Meanwhile, studies on implicit im2col mappings show how 
+NCHW and NHWC layouts influence the organization of on-chip 
+memory and the mechanisms used to supply input activations 
+to the systolic array. Existing FPGA-based studies further 
+demonstrate the importance of data organization in memory 
+access efficiency and hardware performance. However, they 
+primarily investigate DDR access optimization, specialized 
+accelerator configurations, or dynamically reconfigurable 
+data layouts rather than isolating the effects of NCHW and 
+NHWC under identical hardware configurations. Similarly, 
+CPU and GPU studies demonstrate that the relative performance 
+of these layouts varies depending on the target architecture 
+and convolution characteristics, but their findings do not 
+account for the memory and resource constraints of FPGA 
+implementations.
+
+To address this gap, this project implements and compares 
+two FPGA-based CNN inference accelerator architectures using 
+NCHW and NHWC implicit im2col mappings with a weight-stationary 
+systolic array on the Nexys Video FPGA. Both architectures 
+use identical external DDR tensor ordering, data types, and 
+processing configurations to ensure a consistent basis for 
+comparison. By evaluating both mappings across different CNN 
+layer dimensions, systolic array sizes, and SRAM capacities, 
+the project aims to determine how data layout affects 
+execution performance, memory utilization, and FPGA resource 
+requirements.
 
 \cleardoublepage{}
 
