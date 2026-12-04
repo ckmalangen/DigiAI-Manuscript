@@ -33,18 +33,6 @@
 \usepackage{circuitikz}
 \usepackage[backend=bibtex,bibstyle=ieee,citestyle=numeric-comp]{biblatex}
 \addbibresource{bibfile.bib}
-% The BibTeX fallback can leave the previous citation list unset.
-\makeatletter
-\iftoggle{blx@bibtex}
-  {\appto\blx@bblend{%
-     \ifcsundef{blx@lastcites@\the\c@refsection}
-       {\ifcsdef{blx@prelim@lastcites@\the\c@refsection}
-          {\global\csletcs{blx@lastcites@\the\c@refsection}
-                          {blx@prelim@lastcites@\the\c@refsection}}
-          {}}
-       {}}}
-  {}
-\makeatother
 \usepackage{pgfplots}
 %\usepackage{arydshln}
 \pgfplotsset{width=7cm,compat=1.5.1}
