@@ -1141,7 +1141,7 @@ Post-synthesis resource utilization on the Artix-7 XC7A200T FPGA is summarized i
 
 The NHWC architecture achieves substantially lower hardware overhead across every resource category, requiring 65.2\% fewer LUTs, 41.7\% fewer flip-flops, 33.3\% fewer BRAM tiles, and 46.5\% fewer DSPs than NCHW. This difference comes from the activation-feeding architectures detailed in Section~\ref{sec:Architectures} where NHWC maps each input channel to a fixed PE row via simple skewed address offsets while NCHW requires per-row bank and word address calculation, dynamic bank-conflict resolution logic, dual activation vector slots, and a crossbar interconnect.
 
-Since the NCHW implementation's central scheduler bank-service and address-planning logic constrains its critical path, NHWC attains a 31.4\% higher estimated $F_{\max}$ as seen in Table~\ref{tab:fmax_comparison}.
+Since the NCHW implementation central scheduler bank-service and address-planning logic constrains its critical path, NHWC attains a 31.4\% higher estimated $F_{\max}$ as seen in Table~\ref{tab:fmax_comparison}.
 
 \begin{table}[H]
 \centering
