@@ -256,9 +256,9 @@ Despite extensive studies on CNN accelerators, systolic arrays, and tensor data 
 In this project, we have the following objectives:
 
 \begin{enumerate}
-    \item \textbf{Design and implement} two CNN inference accelerator architectures using NCHW and NHWC implicit im2col mappings, respectively, with a weight-stationary systolic array on the Nexys Video board equipped with an Artix-7 XC7A200T FPGA.
+    \item \textbf{Design and implement} two CNN inference accelerator architectures using NCHW and NHWC implicit im2col mappings, respectively, with a weight-stationary systolic array on the Nexys Video board equipped with an Artix-7 XC7A200T FPGA. This objective is considered achieved when both architectures are successfully implemented in RTL, synthesized, and deployed on the FPGA, with their accelerator datapaths and DDR memory interfaces operating as intended.
 
-    \item \textbf{Evaluate the functional correctness} of both implementations by comparing their FPGA-generated outputs against software-based integer reference implementations using identical input tensors, weights, and quantization parameters.
+    \item \textbf{Evaluate the functional correctness} of both implementations by comparing their FPGA-generated outputs against software-based integer reference implementations using identical input tensors, weights, and quantization parameters. Achievement of this objective is demonstrated when both architectures produce bit-exact output tensors matching their corresponding software-based integer reference implementations, with no mismatches across all tested intermediate and final layer outputs.
 
     \item \textbf{Evaluate and compare} the performance of both architectures under varying CNN layer dimensions and hardware configurations, specifically by varying input channels, output channels, spatial dimensions, convolution kernel sizes, systolic array sizes, and on-chip SRAM capacities. Assess their performance using the following metrics:
     \begin{itemize}
@@ -269,8 +269,9 @@ In this project, we have the following objectives:
         \item Estimated maximum frequency;
         \item Estimated FPGA power and energy.
     \end{itemize}
+    This objective will be fulfilled when both architectures complete the planned experiments and all specified performance metrics are successfully measured and recorded across the tested configurations.
 
-    \item \textbf{Identify and analyze the architectural trade-offs} between NCHW and NHWC mappings to determine the layer dimensions and hardware configurations under which each architecture achieves better performance, memory efficiency, and hardware resource utilization.
+    \item \textbf{Identify and analyze the architectural trade-offs} between NCHW and NHWC mappings to determine the layer dimensions and hardware configurations under which each architecture achieves better performance, memory efficiency, and hardware resource utilization. The objective is successfully fulfilled when a comparative analysis identifies the conditions under which each architecture performs better or worse in terms of execution performance, memory efficiency, and hardware resource utilization, supported by the collected experimental results.
 \end{enumerate}
 
 \section{Scopes and Limitations}
@@ -1274,7 +1275,7 @@ The preliminary evaluation confirms the functional correctness and hardware feas
 
 \section{Gantt Chart}
 
-The project is organized into major tasks and corresponding subtasks, with each member assigned to specific aspects of the accelerator design, implementation, integration, and evaluation. The project is planned to span 16 weeks, with the halfway milestone scheduled at the end of Week 8. The initial phase focuses on implementing the NCHW and NHWC accelerator architectures in RTL, followed by their integration, debugging, and functional verification on the Nexys Video FPGA. The succeeding phases cover the preparation and quantization of the MNIST CNN, integration and deployment of the complete CNN inference system, and the execution of experimental test sweeps across different CNN layer dimensions and hardware configurations. The latter part of the timeline focuses on benchmarking both MNIST and All-CNN-C models, collecting and analyzing hardware performance measurements, and finalizing the thesis manuscript and defense materials. A buffer week is allocated at 16 to accommodate unforeseen delays and provide additional time to complete, refine, or improve the remaining project deliverables.
+The project is organized into major tasks and corresponding subtasks, with each member assigned to specific aspects of the accelerator design, implementation, integration, and evaluation. The project is planned to span 16 weeks, with the halfway milestone scheduled at the end of Week 8. The initial phase focuses on implementing the NCHW and NHWC accelerator architectures in RTL, followed by their integration, debugging, and functional verification on the Nexys Video FPGA. The succeeding phases cover the preparation and quantization of the MNIST CNN, integration and deployment of the complete CNN inference system, and the execution of experimental test sweeps across different CNN layer dimensions and hardware configurations. The latter part of the timeline focuses on benchmarking both MNIST and All-CNN-C models, collecting and analyzing hardware performance measurements, and finalizing the thesis manuscript and defense materials. A buffer week is allocated at Week 16 to accommodate unforeseen delays and provide additional time to complete, refine, or improve the remaining project deliverables.
 
 \begin{figure} [H]
     \centering
