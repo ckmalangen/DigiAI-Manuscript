@@ -224,8 +224,6 @@ Similarly, SpykSim \cite{zhao2025spyksim} evaluated three feature-map layouts: c
 
 Rieber et al. \cite{rieber2022joint} investigated the effects of data layout on convolution performance using the Versatile Tensor Accelerator (VTA). The study compared an NCHW-based reference implementation with a generated NHWC implementation, including the overhead of tensor packing and unpacking required for layout transformation. Its evaluation showed that NHWC generally achieved better performance across the tested convolution layers, outperforming the NCHW reference in all but four cases. The authors also observed that the performance advantage was more pronounced in layers with larger channel dimensions. While this study provides insight into the performance implications of layout transformations on specialized hardware, it primarily evaluates software-generated implementations and CPU-based packing and unpacking overhead. It does not investigate how the two layouts affect the internal SRAM organization and data-feeding mechanisms of an FPGA-based systolic array.
 
-Overall, these FPGA-based studies demonstrate that data layout influences memory access efficiency and accelerator performance. However, they primarily examine DDR access patterns or specialized accelerator configurations rather than directly comparing NCHW and NHWC mappings under the same weight-stationary systolic array architecture. This leaves the effects of layout-dependent on-chip memory organization and data delivery on FPGA accelerator performance insufficiently explored.
-
 \section{NHWC and NCHW Comparisons in CPUs/GPUs}
 \label{section:sec02_03}
 
@@ -272,7 +270,9 @@ access efficiency and hardware performance. However, they
 primarily investigate DDR access optimization, specialized 
 accelerator configurations, or dynamically reconfigurable 
 data layouts rather than isolating the effects of NCHW and 
-NHWC under identical hardware configurations. Similarly, 
+NHWC under identical hardware configurations. HopScotch~\cite{lee2025hopscotch} selects layouts
+per layer on an NPU, and FEATHER~\cite{tong2024feather} supports switching layouts between layers
+on an FPGA. Similarly,
 CPU and GPU studies demonstrate that the relative performance 
 of these layouts varies depending on the target architecture 
 and convolution characteristics, but their findings do not 
@@ -280,8 +280,8 @@ account for the memory and resource constraints of FPGA
 implementations.
 
 To address this gap, this project implements and compares 
-two FPGA-based CNN inference accelerator architectures using 
-NCHW and NHWC implicit im2col mappings with a weight-stationary 
+two FPGA-based CNN inference accelerator architectures using
+one fixed implicit im2col mapping per accelerator (NCHW or NHWC) with a weight-stationary
 systolic array on the Nexys Video FPGA. Both architectures 
 use identical external DDR tensor ordering, data types, and 
 processing configurations to ensure a consistent basis for 
@@ -336,7 +336,7 @@ The study is limited to NCHW and NHWC mappings using implicit im2col and weight-
 
 Additionally, the two architectures may differ in their internal control logic and implementation complexity beyond their respective tensor mappings. For instance, the NCHW architecture employs a crossbar, two activation buffer slots, and a bank scheduler, whereas the NHWC architecture uses per-row counters. Consequently, differences in estimated maximum operating frequency may reflect not only the effects of tensor mapping but also the architectural structures, implementation decisions, and degree of timing optimization applied to each design. Therefore, the results should be interpreted as a comparison of the two implemented mapping architectures rather than an isolated comparison of NCHW and NHWC tensor layouts. To limit the effect of these implementation differences, performance comparisons will primarily use a common operating frequency, provided that both architectures can operate reliably at this frequency. Measurements at each architecture's estimated maximum frequency will be reported separately to characterize their respective timing capabilities.
 
-For practical CNN evaluation, FPGA inference will use test images for each model, while model accuracy will be assessed using the complete test datasets in software. FPGA power and energy will only be estimated using post-synthesis SAIF activity and Vivado's Power Analysis Report. Thus, the findings may not directly generalize to other FPGA devices, ASICs, or commercial CNN accelerators.
+For practical CNN evaluation, FPGA inference will use test images for each model, while model accuracy will be assessed using the complete test datasets in software. FPGA power and energy will be estimated at the common 20~MHz clock and at each build's estimated maximum frequency using post-route SAIF activity and Vivado's Power Analysis Report for the corresponding routed design. Thus, the findings may not directly generalize to other FPGA devices, ASICs, or commercial CNN accelerators.
 
 \cleardoublepage{}
 
@@ -370,9 +370,9 @@ collected are discussed in Section~\ref{sec:MetricsAndPairedAnalysis}.
     \label{fig:methodology-flowchart}
 \end{figure}
 
-\section{Tensor Dimension Labeling Conventions}
+\section{Implementations}\label{sec:Implementations}
 
-This section describes the tensor dimensions and their labels, as shown in Table~\ref{tab:tensor-dimensions}.
+Table~\ref{tab:tensor-dimensions} defines the tensor dimensions and their labels.
 
 \begin{table}[H]
     \centering
@@ -392,8 +392,6 @@ This section describes the tensor dimensions and their labels, as shown in Table
 \end{table}
 
 \clearpage
-\section{Implementations}\label{sec:Implementations}
-
 \subsection{Lowering Methods}
 
 Convolution in neural networks can be mapped to matrix multiplication through im2col, which
@@ -438,10 +436,12 @@ input element paired with its corresponding weight.
 \begin{samepage}
 \subsection{Architectures}\label{sec:Architectures}
 
-\subsubsection{Common Configurations}
-
 To ensure fairness across comparisons, applicable settings are set identically in each paired
 comparison between the two architectures, as shown in Table~\ref{tab:common-configurations}.
+Both architectures use the same output tile traversal order as described in the loop below on
+Figure~\ref{fig:tiling-loop}.
+A subscript \(t\) denotes a tile index along the corresponding tensor dimension.
+Table~\ref{tab:tile-size-limits} gives each tile size's limits.
 
 \nopagebreak
 \begin{table}[H]
@@ -489,28 +489,26 @@ comparison between the two architectures, as shown in Table~\ref{tab:common-conf
 \end{samepage}
 
 \begin{samepage}
-\subsubsection{Tiling Loop}
-
-Both architectures use the same output tile traversal order as described in the loop below.
-A subscript \(t\) denotes a tile index along the corresponding tensor dimension.
-Table~\ref{tab:tile-size-limits} gives each tile size's limits.
-
-\begin{quote}
-\scriptsizessp
-\ttfamily
-\begin{tabbing}
-\hspace{1em}\=\hspace{1em}\=\hspace{1em}\=\hspace{1em}\=\hspace{1em}\=\kill
-for each \(n\ldots N\):\\
-\>for each \(k_t\ldots K\):\\
-\>\>for each \(p_t\ldots P\):\\
-\>\>\>for each \(q_t\ldots Q\):\\
-\>\>\>\>for each \(c_t\ldots C\):\\
-\>\>\>\>\>load input patch and weights\\
-\>\>\>\>\>out\_tile += input\_patch \(\times\) weights\\
-\>\>\>\>apply enabled output-write settings\\
-\>\>\>\>store the output tile
-\end{tabbing}
-\end{quote}
+\begin{figure}[H]
+    \begin{quote}
+    \scriptsizessp
+    \ttfamily
+    \begin{tabbing}
+    \hspace{1em}\=\hspace{1em}\=\hspace{1em}\=\hspace{1em}\=\hspace{1em}\=\kill
+    for each \(n\ldots N\):\\
+    \>for each \(k_t\ldots K\):\\
+    \>\>for each \(p_t\ldots P\):\\
+    \>\>\>for each \(q_t\ldots Q\):\\
+    \>\>\>\>for each \(c_t\ldots C\):\\
+    \>\>\>\>\>load input patch and weights\\
+    \>\>\>\>\>out\_tile += input\_patch \(\times\) weights\\
+    \>\>\>\>apply enabled output-write settings\\
+    \>\>\>\>store the output tile
+    \end{tabbing}
+    \end{quote}
+    \caption{Tiling loop}
+    \label{fig:tiling-loop}
+\end{figure}
 
 \nopagebreak
 \begin{table}[H]
@@ -653,8 +651,11 @@ whether the NCHW advantage narrows with 1~×~1 kernels, which give it fewer taps
 across rows. Varying array height tests whether taller arrays benefit NCHW more at low input-channel
 counts, while varying SRAM capacity tests whether larger tiles reduce repeated operand loads.
 
+\begingroup
+\setlength{\intextsep}{3pt}
 \begin{table}[H]
     \centering
+    \ssp
     \setlength{\tabcolsep}{4pt}
     \begin{tabular}{|C{1.36in}|C{1.41in}|C{1.56in}|
         L{\dimexpr\linewidth-4.33in-8\tabcolsep-5\arrayrulewidth\relax}|}
@@ -698,6 +699,7 @@ counts, while varying SRAM capacity tests whether larger tiles reduce repeated o
     \caption{Hardware configurations}
     \label{tab:hardware-sweep}
 \end{table}
+\endgroup
 
 On the 10~×~10 array with 15~KiB SRAM, we expect NHWC to use fewer full-layer
 cycles at 10 input and 10 output channels for an 8~×~8 input with a 3~×~3 kernel and for a
@@ -722,17 +724,21 @@ on-chip memory. These settings match the preliminary MNIST evaluation and are th
 among the square array sizes and SRAM capacities in the combined sweep. Training and calibration
 of the networks will be done via Keras on Python.
 
-\subsection{Network Details}
+\subsection{Training Details}
 \label{section:networkdetails}
 
-\subsubsection{MNIST}
-
-Table~\ref{tab:mnist-network} summarizes the network. This is based on a University of Florida
+Table~\ref{tab:mnist-network} summarizes the MNIST network. This is based on a University of Florida
 example~\cite{ufMnist}. The MNIST network classifies a 28~×~28 grayscale image of a white digit on a
 black background.
+The dense or fully-connected layers will be mapped to a convolution as described in
+Abdelfattah et al.~\cite{abdelfattah2018dla}. The flattened input is treated as the channels at one spatial
+position, with each output neuron computed by a 1~×~1 filter that spans all input channels.
 
+\begingroup
+\setlength{\intextsep}{6pt}
 \begin{table}[H]
     \centering
+    \ssp
     \setlength{\tabcolsep}{4pt}
     \begin{tabular}{|C{.96in}|C{1.10in}|C{1.10in}|C{1.10in}|C{.40in}|C{.27in}|
         C{\dimexpr\linewidth-4.93in-14\tabcolsep-8\arrayrulewidth\relax}|}
@@ -791,22 +797,20 @@ black background.
         will be treated as Dense32’s input directly\par
     }
 \end{table}
+\endgroup
 
-The dense or fully-connected layers will be mapped to a convolution as described in
-Abdelfattah et al.~\cite{abdelfattah2018dla}. The flattened input is treated as the channels at one spatial
-position, with each output neuron computed by a 1~×~1 filter that spans all input channels.
-
-\pagebreak[0]
-\begin{samepage}
-\subsubsection{All-CNN-C for CIFAR-10}
-
-Table~\ref{tab:all-cnn-c-network} summarizes the network. This is based on Springenberg et al.’s section
+Table~\ref{tab:all-cnn-c-network} summarizes the All-CNN-C for CIFAR-10 network. This is based on Springenberg et al.’s section
 on All-CNN-C~\cite{springenberg2015allcnn}. CIFAR-10 contains 32~×~32 RGB images in ten classes:
 airplane, automobile, bird, cat, deer, dog, frog, horse, ship, truck~\cite{krizhevskyCifar}.
+The global average pooling layer in the end will be mapped to a convolution by treating
+Conv9’s 1~×~10~×~6~×~6 output as a 10~×~1~×~6~×~6 input, then convolving it with a
+1~×~1~×~6~×~6 filter filled with ones at stride 1, dilation 1, and zero padding. The output will
+then be 10~×~1~×~1~×~1, with one INT32 sum per class. We will take the argmax of these sums. This method
+adapts Abdelfattah et al.’s approach~\cite{abdelfattah2018dla}.
 
-\nopagebreak
 \begin{table}[H]
     \centering
+    \ssp
     \setlength{\tabcolsep}{4pt}
     \begin{tabular}{|C{.96in}|C{1.10in}|C{1.10in}|C{1.10in}|C{.40in}|C{.27in}|
         C{\dimexpr\linewidth-4.93in-14\tabcolsep-8\arrayrulewidth\relax}|}
@@ -892,23 +896,16 @@ airplane, automobile, bird, cat, deer, dog, frog, horse, ship, truck~\cite{krizh
     \caption{All-CNN-C network}
     \label{tab:all-cnn-c-network}
 \end{table}
-\end{samepage}
 
-The global average pooling layer in the end will be mapped to a convolution by treating
-Conv9’s 1~×~10~×~6~×~6 output as a 10~×~1~×~6~×~6 input, then convolving it with a
-1~×~1~×~6~×~6 filter filled with ones at stride 1, dilation 1, and zero padding. The output will
-then be 10~×~1~×~1~×~1, with one INT32 sum per class. We will take the argmax of these sums. This method
-adapts Abdelfattah et al.’s approach~\cite{abdelfattah2018dla}.
-
-\pagebreak[0]
 \begin{samepage}
-\subsection{Training}
-
 Table~\ref{tab:training-settings} summarizes the training details for both models to be tested.
+Upon completion of training, each convolutional and dense layer will have learned weights and one
+bias per output channel.
 
 \nopagebreak
 \begin{table}[H]
     \centering
+    \ssp
     \begin{tabular}{|L{1.65in}|L{1.78in}|
         L{\dimexpr\linewidth-3.43in-6\tabcolsep-4\arrayrulewidth\relax}|}
         \hline
@@ -954,9 +951,6 @@ Table~\ref{tab:training-settings} summarizes the training details for both model
 \end{table}
 \end{samepage}
 
-Upon completion of training, each convolutional and dense layer will have learned weights and one
-bias per output channel.
-
 \subsection{Calibration and Quantization}
 
 The trained networks, which use floating-point data, will require calibration and quantization
@@ -969,7 +963,6 @@ divide these largest absolute values by 127 to get the input, weight, and output
 is used as the input to the next layer, a scaling factor is computed for that layer using
 Equation~\eqref{eq:requantization-scale}. The factor converts the accumulated result to the next layer’s input
 scale~\cite{jacob2018quantization}:
-
 \begin{equation}
   \text{scaling factor} = \frac{\text{input scale} \times \text{weight scale}}{\text{output scale}}
   \label{eq:requantization-scale}
@@ -1040,7 +1033,6 @@ tile transitions. We will also include DDR wait cycles in phases where they occu
 separately. We will track NCHW bank conflicts and retries separately. We will check that the phase
 counts sum to the total cycle count. We will also count the output tiles.
 
-\newpage
 PE utilization will be measured during core execution. The formula in
 Equation~\eqref{eq:pe-utilization} describes PE utilization.
 
@@ -1059,17 +1051,19 @@ bytes for each.
 \begin{samepage}
 For each hardware configuration tested on the board, we will report the FPGA’s lookup table (LUT),
 flip-flop, BRAM, and DSP usage as reported by Vivado's post-route Utilization Report. We will estimate
-FPGA power and energy using SAIF activity captured during post-synthesis functional simulation and
-Vivado's Power Analysis Report for the corresponding synthesized design. At the common 20~MHz
-clock, we will capture one execution per architecture for each layer and hardware combination in
-Table~\ref{tab:saif-cases}. For each model, we will capture one inference per architecture on the
-reference configuration at 20~MHz, using the same fixed test image for both architectures. This
-gives 24 layer captures and four model captures. The SAIF capture windows will use the same start
-and end points as the corresponding latency measurements.\par
+FPGA power and energy using SAIF activity captured during post-route functional simulation and
+Vivado's Power Analysis Report for the corresponding routed design. At the common 20~MHz clock
+and at each build's estimated maximum frequency, we will capture one execution per architecture
+for each layer and hardware combination in Table~\ref{tab:saif-cases}. For each model, we will capture
+one inference per architecture on the reference configuration at both clock conditions, using the
+same fixed test image for both architectures and clocks. This gives 48 layer captures and eight
+model captures. The SAIF capture windows will use the same start and end points as the
+corresponding latency measurements.\par
 \end{samepage}
 
 \begin{table}[H]
     \centering
+    \ssp
     \setlength{\tabcolsep}{5pt}
     \begin{tabular}{|c|c|c|c|C{1.60in}|}
         \hline
@@ -1147,7 +1141,7 @@ Post-synthesis resource utilization on the Artix-7 XC7A200T FPGA is summarized i
 
 The NHWC architecture achieves substantially lower hardware overhead across every resource category, requiring 65.2\% fewer LUTs, 41.7\% fewer flip-flops, 33.3\% fewer BRAM tiles, and 46.5\% fewer DSPs than NCHW. This difference comes from the activation-feeding architectures detailed in Section~\ref{sec:Architectures} where NHWC maps each input channel to a fixed PE row via simple skewed address offsets while NCHW requires per-row bank and word address calculation, dynamic bank-conflict resolution logic, dual activation vector slots, and a crossbar interconnect.
 
-Since the NCHW iplementation's central scheduler bank-service and address-planning logic constrains its critical path, NHWC attains a 31.4\% higher estimated $F_{\max}$ as seen in Table~\ref{tab:fmax_comparison}.
+Since the NCHW implementation's central scheduler bank-service and address-planning logic constrains its critical path, NHWC attains a 31.4\% higher estimated $F_{\max}$ as seen in Table~\ref{tab:fmax_comparison}.
 
 \begin{table}[H]
 \centering
@@ -1253,7 +1247,7 @@ A similar trend as Dense32 can be seen in Dense10, as seen in Table~\ref{tab:cyc
 \label{tab:cycles_dense10}
 \end{table}
 
-Across the entire network, shown in Figure~\ref{fig:cyclecount}, NHWC requires 36,184 additional cycles or 37.58\% more total cycles relative to NCHW implementation under the fixed-latency memory model. Ultimately, NCHW's 38,192-cycle core execution savings on the spatial Conv16 layer outweigh NHWC's combined 1,918-cycle total advantage across the dense layers as well as NCHW's higher planning overhead.
+Across the entire network, shown in Figure~\ref{fig:cyclecount}, NHWC requires 36,184 additional cycles or 37.58\% more total cycles than NCHW under the fixed-latency memory model. Ultimately, NCHW's 38,192-cycle core execution savings on the spatial Conv16 layer outweigh NHWC's combined 1,918-cycle total advantage across the dense layers as well as NCHW's higher planning overhead.
 \begin{figure} [H]
     \centering
     \includegraphics[scale=0.7]{figures/results/cyclecount.png}
