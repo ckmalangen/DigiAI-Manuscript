@@ -174,8 +174,9 @@ Optimizing CNN inference and training requires designing compute dataflow that s
 
 \section{Systolic Array Dataflows}
 \label{section:sec02_01}
+\enlargethispage{\baselineskip}
 
-Traditional computing platforms such as CPUs and GPUs are fundamentally constrained by the Von Neumann bottleneck when executing large-scale deep learning workloads. In Von Neumann architectures, processing units and memory are decoupled across a shared data pathway, forcing processors to repeatedly fetch operands and write back intermediate results for every arithmetic operation which creates severe latency and energy bottlenecks during dense matrix multiplications. While GPUs try to alleviate these bottlenecks by executing instructions in parallel arithmetic logic units (ALUs), they still incur substantial overhead from register-file accesses, shared-memory traffic, and general-purpose control logic. To overcome these limitations, ASICs such as Google’s Tensor Processing Unit (TPU) replace general-purpose cores with dedicated Matrix Multiplication Units (MXUs) formed in a systolic array \cite{googleCloudTpuArch}.
+Traditional computing platforms such as CPUs and GPUs are fundamentally constrained by the Von Neumann bottleneck when executing large-scale deep learning workloads. In Von Neumann architectures, processing units and memory are decoupled across a shared data pathway, forcing processors to repeatedly fetch operands and write back intermediate results for every arithmetic operation which creates severe latency and energy bottlenecks during dense matrix multiplications. While GPUs try to alleviate these bottlenecks by executing instructions in parallel arithmetic logic units (ALUs), they still incur substantial overhead from register-file accesses, shared-memory traffic, and general-purpose control logic. To overcome these limitations, ASICs such as Google’s Tensor Processing Unit (TPU) replace general-purpose cores with dedicated Matrix Multiplication Units (MXUs) formed in a systolic array \cite{googleCloudTpuArch}. The TPU illustrates systolic execution on an ASIC, leaving open how NCHW and NHWC affect SRAM banking and PE feeding on an FPGA.
 
 Specialized deep learning accelerators often use systolic arrays to overcome memory-access bottlenecks of traditional Von Neumann processors during dense matrix multiplications. A study by Raja \cite{raja2024systolic} evaluated the three primary systolic array dataflows, namely Weight Stationary (WS), Input Stationary (IS), and Output Stationary (OS), across varying GEMM dimensions $(M \times N \times P)$ using cycle-level simulation, where $M$ represents the rows of the weight and output matrices, $N$ represents the shared inner dimension between weights and inputs, and $P$ represents the columns of the input and output matrices. The study demonstrated that each dataflow maps a distinct operand matrix on the physical PE grid while streaming the remaining dimensions temporally, and showed that total energy consumption is minimized when the two smallest matrix dimensions are mapped spatially onto the array. Specifically, WS pre-loads the $M \times N$ weight matrix into the PE registers while streaming input activations and partial sums along the $P$ dimension, achieving optimal energy efficiency when the weight matrix dimensions are smaller than the temporal input stream. The simulation compares dataflows across matrix sizes, leaving open how NHWC and NCHW affect FPGA performance under the same dataflow.
 
@@ -238,9 +239,11 @@ Fu et al. \cite{fu2024high} investigated the effects of tensor layouts on direct
 
 For GPU-based convolution, Wei et al. \cite{https://doi.org/10.1002/cpe.70835} explored specialized memory arrangements and optimizations for Winograd non-fused convolution. The study introduced a tile-united channel-height-width (CNHW) layout alongside techniques such as warp specialization and double-buffered prefetching. Evaluated on two NVIDIA GPU platforms, the implementation achieved speedups of 1.64× and 1.28× over the corresponding cuDNN implementations. Although it does not directly compare NCHW and NHWC, the study illustrates how specialized tensor layouts and memory-access optimizations can improve GPU convolution performance. However, its focus on GPU-specific execution optimizations does not address the architectural trade-offs involved in implementing different data layouts on resource-constrained FPGAs.
 
-The reviewed CPU and GPU studies establish that the relative performance of NCHW and NHWC depends on the target architecture, convolution algorithm, and layer dimensions. However, their findings are primarily based on software execution and processor-specific memory optimizations. They do not account for the constraints of FPGA implementations, particularly the limited on-chip SRAM capacity, memory partitioning, and data movement required to feed a systolic array. Furthermore, the existing FPGA studies do not provide a controlled comparison of NCHW and NHWC mappings using the same systolic array dataflow and hardware configurations.
+The reviewed CPU and GPU studies establish that the relative performance of NCHW and NHWC depends on the target architecture, convolution algorithm, and layer dimensions. However, their findings are primarily based on software execution and processor-specific memory optimizations. They do not account for the constraints of FPGA implementations, particularly the limited on-chip SRAM capacity, memory partitioning, and data movement required to feed a systolic array. HopScotch~\cite{lee2025hopscotch} selects layouts per layer on an NPU, and FEATHER~\cite{tong2024feather} supports switching layouts between layers on an FPGA. Furthermore, the existing FPGA studies do not provide a controlled comparison of NCHW and NHWC mappings using the same systolic array dataflow and hardware configurations.
 
-To address these limitations, this project implements and compares two FPGA-based CNN inference accelerator architectures using NCHW and NHWC implicit im2col mappings with a weight-stationary systolic array on the Nexys Video FPGA. Both architectures use identical external DDR tensor ordering, data types, and processing configurations to ensure a consistent basis for comparison. By evaluating both mappings across different CNN layer dimensions, systolic array sizes, and SRAM capacities, the project aims to determine how data layout affects execution performance, memory utilization, and FPGA resource requirements.
+\begin{samepage}
+To address these limitations, this project implements and compares two FPGA-based CNN inference accelerator architectures using NCHW and NHWC implicit im2col mappings with a weight-stationary systolic array on the Nexys Video FPGA. Both architectures use identical external DDR tensor ordering, data types, and processing configurations to ensure a consistent basis for comparison. By evaluating both mappings across different CNN layer dimensions, systolic array sizes, and SRAM capacities, the project aims to determine how data layout affects execution performance, memory utilization, and FPGA resource requirements.\par
+\end{samepage}
 
 \cleardoublepage{}
 
@@ -650,6 +653,11 @@ counts, while varying SRAM capacity tests whether larger tiles reduce repeated o
     \label{tab:hardware-sweep}
 \end{table}
 
+On the 10~×~10 array with 15~KiB SRAM, we expect NHWC to use fewer full-layer
+cycles at 10 input and 10 output channels for an 8~×~8 input with a 3~×~3 kernel and for a
+32~×~32 input with a 1~×~1 kernel. We will compare each case with the 32~×~32 input and
+3~×~3 kernel at the same channel counts to test whether the lead changes.
+
 The 144 layer shapes and 15 hardware configurations give 2,160 cases per architecture. Then, with
 two architectures and two clock conditions to test on, we get up to 8,640 board cases.
 
@@ -1054,7 +1062,8 @@ report the absolute difference in the metric's original units.
 We will also compare cycle counts and latency at the common 20~MHz clock and at each build’s
 estimated maximum frequency. We will favor lower cycles, latency, resource use, estimated
 energy, and higher PE utilization. We will use the cycle phases, output tile counts, and stalls to explain
-the differences between NCHW and NHWC.
+the differences between NCHW and NHWC and check whether the results support the expectations in
+Section~\ref{sec:Sweeps}.
 
 \cleardoublepage{}
 
