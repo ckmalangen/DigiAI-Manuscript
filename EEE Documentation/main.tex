@@ -365,11 +365,12 @@ collected are discussed in Section~\ref{sec:MetricsAndPairedAnalysis}.
 \clearpage
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\linewidth,height=.62\textheight,keepaspectratio]{figures/methodology/methodology-flowchart.pdf}
+    \includegraphics[width=.945\linewidth]{figures/methodology/methodology-flowchart.pdf}
     \caption{Methodology flowchart}
     \label{fig:methodology-flowchart}
 \end{figure}
 
+\clearpage
 \section{Implementations}\label{sec:Implementations}
 
 Table~\ref{tab:tensor-dimensions} defines the tensor dimensions and their labels.
@@ -391,7 +392,6 @@ Table~\ref{tab:tensor-dimensions} defines the tensor dimensions and their labels
     \label{tab:tensor-dimensions}
 \end{table}
 
-\clearpage
 \subsection{Lowering Methods}
 
 Convolution in neural networks can be mapped to matrix multiplication through im2col, which
@@ -402,6 +402,7 @@ im2col avoids storing the full lowered input matrix by computing input addresses
 operands as needed~\cite{zhou2021implicit}. Our two implementations differ in the ordering of
 the lowered input matrix and the corresponding lowered kernel matrix.
 
+\clearpage
 \begin{samepage}
 In the NCHW implementation, each row in the lowered input matrix corresponds to a convolution
 window for one output position, as shown in Figure~\ref{fig:nchw-lowering}. Each row groups
@@ -411,7 +412,7 @@ Each column of the lowered kernel matrix holds a flattened filter in the same or
 \nopagebreak
 \begin{figure} [H]
     \centering
-    \includegraphics[width=.91\linewidth]{figures/methodology/nchw-lowering.pdf}
+    \includegraphics[width=\linewidth]{figures/methodology/nchw-lowering.pdf}
     \caption{NCHW lowering}
     \label{fig:nchw-lowering}
 \end{figure}
