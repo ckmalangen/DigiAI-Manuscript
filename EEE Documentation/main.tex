@@ -286,7 +286,7 @@ The study is limited to NCHW and NHWC mappings using implicit im2col and weight-
 
 Additionally, the two architectures may differ in their internal control logic and implementation complexity beyond their respective tensor mappings. For instance, the NCHW architecture employs a crossbar, two activation buffer slots, and a bank scheduler, whereas the NHWC architecture uses per-row counters. Consequently, differences in estimated maximum operating frequency may reflect not only the effects of tensor mapping but also the architectural structures, implementation decisions, and degree of timing optimization applied to each design. Therefore, the results should be interpreted as a comparison of the two implemented mapping architectures rather than an isolated comparison of NCHW and NHWC tensor layouts. To limit the effect of these implementation differences, performance comparisons will primarily use a common operating frequency, provided that both architectures can operate reliably at this frequency. Measurements at each architecture's estimated maximum frequency will be reported separately to characterize their respective timing capabilities.
 
-For practical CNN evaluation, FPGA inference will use test images for each model, while model accuracy will be assessed using the complete test datasets in software. FPGA power and energy will only be estimated using post-route SAIF activity and Vivado's Power Analysis Report. Thus, the findings may not directly generalize to other FPGA devices, ASICs, or commercial CNN accelerators.
+For practical CNN evaluation, FPGA inference will use test images for each model, while model accuracy will be assessed using the complete test datasets in software. FPGA power and energy will only be estimated using post-synthesis SAIF activity and Vivado's Power Analysis Report. Thus, the findings may not directly generalize to other FPGA devices, ASICs, or commercial CNN accelerators.
 
 \cleardoublepage{}
 
@@ -299,7 +299,8 @@ Artix-7 XC7A200T FPGA. One architecture uses NCHW implicit im2col lowering and t
 other uses NHWC. We will run a combined layer-dimension and hardware-configuration sweep on both
 architectures. Two model benchmarks will also be run on an MNIST CNN and All-CNN-C on CIFAR-10. The
 performance of each architecture will be measured in terms of latency, clock cycles, processing
-element (PE) utilization, FPGA resource utilization, and estimated FPGA power and energy.
+element (PE) utilization, peak on-chip SRAM occupancy, FPGA resource utilization, estimated
+maximum frequency, and estimated FPGA power and energy.
 \section{Methodology Overview}
 
 Figure~\ref{fig:methodology-flowchart} summarizes the project methodology. We will start by
@@ -455,8 +456,7 @@ for each \(n\ldots N\):\\
 \>\>\>for each \(q_t\ldots Q\):\\
 \>\>\>\>for each \(c_t\ldots C\):\\
 \>\>\>\>\>load input patch and weights\\
-\>\>\>\>\>compute input patch \(\times\) weights\\
-\>\>\>\>\>accumulate partial sums for the output tile\\
+\>\>\>\>\>out\_tile += input\_patch \(\times\) weights\\
 \>\>\>\>apply enabled output-write settings\\
 \>\>\>\>store the output tile
 \end{tabbing}
@@ -584,15 +584,21 @@ measurement window.
 
 This section describes the combined layer-dimension and hardware-configuration sweeps that will
 be done on both architectures. Each layer shape in Table~\ref{tab:layer-sweeps} will be tested on
-each hardware configuration in Table~\ref{tab:hardware-sweep}. The same randomly-generated tensors
+each hardware configuration in Table~\ref{tab:hardware-sweep}. The same uniformly distributed random tensors
 will be tested to ensure fairness in comparison. We will save the input and kernel tensors for
 each case and record the random seed used to generate them. All cases have padding at 0, dilation
 at 1, and stride at 1. The split of 1:1:4 between the input, kernel, and output SRAMs in
 Table~\ref{tab:common-configurations} will also apply. These sweeps will show us where each
 architecture leads in power, energy, latency, and cycle count. Input and output channel counts
-receive the finest sweep because they directly affect PE utilization. Kernel and input spatial
-sizes will also be varied to assess their effect on performance across different input and output
-channel counts.
+receive the finest sweep because they directly affect PE utilization. We expect NCHW to use fewer
+core cycles at low input-channel counts because it can distribute kernel taps across PE rows. We
+expect this advantage to narrow as NHWC fills its rows. For both architectures, crossing a
+PE-column boundary adds an output-channel tile, so we test channel counts just below, at, and
+above the array dimensions. The spatial-size sweep tests whether NCHW’s planning overhead
+accounts for a larger share of execution time on smaller inputs. The kernel-size sweep tests
+whether the NCHW advantage narrows with 1~×~1 kernels, which give it fewer taps to distribute
+across rows. Varying array height tests whether taller arrays benefit NCHW more at low input-channel
+counts, while varying SRAM capacity tests whether larger tiles reduce repeated operand loads.
 
 \begin{table}[H]
     \centering
@@ -643,12 +649,20 @@ channel counts.
 The 144 layer shapes and 15 hardware configurations give 2,160 cases per architecture. Then, with
 two architectures and two clock conditions to test on, we get up to 8,640 board cases.
 
+We will record the time required to generate each bitstream, including synthesis and implementation.
+During the timing pilot in Section~\ref{sec:MetricsAndPairedAnalysis}, we will also record the wall-clock
+time per board case, including operand loading, warm-ups, timed runs, and result collection. We will use
+these measurements and the repetition count selected after the pilot to estimate the total time needed
+for the combined sweep.
+
 \section{Model Benchmarks}\label{sec:ModelBenchmarks}
 
 This section describes the benchmarks that will be done on two models, MNIST CNN and All-CNN-C
 on CIFAR-10, to test how the two architectures’ performance tradeoffs carry over to actual networks.
 Tests will be run on the same hardware configuration of a 10~×~10 systolic array with 15~KiB
-on-chip memory. Training and calibration of the networks will be done via Keras on Python.
+on-chip memory. These settings match the preliminary MNIST evaluation and are the middle values
+among the square array sizes and SRAM capacities in the combined sweep. Training and calibration
+of the networks will be done via Keras on Python.
 
 \subsection{Network Details}
 \label{section:networkdetails}
@@ -729,8 +743,8 @@ position, with each output neuron computed by a 1~×~1 filter that spans all inp
 \subsubsection{All-CNN-C for CIFAR-10}
 
 Table~\ref{tab:all-cnn-c-network} summarizes the network. This is based on Springenberg et al.’s section
-on All-CNN-C~\cite{springenberg2015allcnn}. CIFAR-10 maps a 32~×~32 RGB image into ten classes: airplane,
-automobile, bird, cat, deer, dog, frog, horse, ship, truck~\cite{krizhevskyCifar}.
+on All-CNN-C~\cite{springenberg2015allcnn}. CIFAR-10 contains 32~×~32 RGB images in ten classes:
+airplane, automobile, bird, cat, deer, dog, frog, horse, ship, truck~\cite{krizhevskyCifar}.
 
 \nopagebreak
 \begin{table}[H]
@@ -917,7 +931,7 @@ Both architectures will use the same weights, biases, and scales for each model.
 
 \subsection{Input Image Preparation}
 
-For each model, one hundred test images per class will be selected, preprocessed, and saved for
+For each model, ten test images per class will be selected, preprocessed, and saved for
 testing. We will record the index and label of each selected test image. For MNIST, the
 pixel values of each 28~×~28 grayscale image will be scaled to [0,1]. For All-CNN-C, we will apply global
 contrast normalization to each 32~×~32 RGB image, followed by a ZCA whitening transform fitted on the
@@ -934,10 +948,21 @@ Table~\ref{tab:common-configurations}. We will also report the accuracy of each 
 full test set for both the floating-point and quantized versions.
 
 For the FPGA's latency measurements, the measurement of each layer sweep case will be from
-the layer descriptor acceptance to the assertion of the accelerator's done signal. For each
-case, architecture, and clock condition, we will run 50 warm-ups followed by 2,500 timed
-runs~\cite{ji2026c2fdeploy}. Meanwhile, for the model benchmarks, latency measurement will
-be from the first layer descriptor's acceptance to the accelerator's class-valid signal. The
+the layer descriptor acceptance to the assertion of the accelerator's done signal. We will
+first run 50 warm-ups followed by 2,500 timed runs on representative layer sweep cases for
+both architectures and clock conditions~\cite{ji2026c2fdeploy}. On the 10~×~10 array with
+15~KiB of SRAM, we will test an 8~×~8 input with a 3~×~3 kernel and 3 input and output channels
+as a short workload. With a 32~×~32 input and a 3~×~3 kernel, we will test input-to-output
+channel pairs of 3 \(\to\) 10, 3 \(\to\) 11, 10 \(\to\) 10, and 11 \(\to\) 10 to cover the
+PE column boundary for output-channel tiles and the PE row boundary for input-channel blocks.
+We will also test a 32~×~32 input with a 7~×~7 kernel and 10 input and output channels at both
+15~KiB and 7.5~KiB to check whether SRAM capacity affects timing variability for a larger kernel.
+We will check the spread of full-layer cycle counts within each pilot case. If the counts show
+little variation, we will reduce the number of timed runs to 50 for each sweep case, architecture,
+and clock condition, matching the number of timed runs per test image in the model benchmarks.
+
+For the model benchmarks, latency measurement will be from the first layer descriptor's
+acceptance to the accelerator's class-valid signal. The
 class-valid signal means the accelerator's argmax block has chosen a winning class. For each
 test image under each model, architecture, and clock condition, we will run 5 warm-ups followed
 by 50 timed runs on each test image~\cite{ji2026c2fdeploy}. The start and end of the measurement
@@ -950,6 +975,7 @@ tile transitions. We will also include DDR wait cycles in phases where they occu
 separately. We will track NCHW bank conflicts and retries separately. We will check that the phase
 counts sum to the total cycle count. We will also count the output tiles.
 
+\newpage
 PE utilization will be measured during core execution. The formula in
 Equation~\eqref{eq:pe-utilization} describes PE utilization.
 
@@ -960,25 +986,56 @@ Equation~\eqref{eq:pe-utilization} describes PE utilization.
 
 A multiply-and-accumulate (MAC) operation is considered useful if its input is within bounds (not a
 padding zero) and contributes to the output. We will report total useful MACs and useful MACs per
-full-layer cycle. For the accelerator's
-input, weight, and output SRAM, we will measure reads, writes, and peak occupied bytes for each.
+full-layer cycle. We will also report the fraction of full-layer cycles spent in core execution
+and the fraction of physical PEs assigned valid weights in each reduction pass. For the
+accelerator's input, weight, and output SRAM, we will measure reads, writes, and peak occupied
+bytes for each.
 
 \begin{samepage}
 For each hardware configuration tested on the board, we will report the FPGA’s lookup table (LUT),
 flip-flop, BRAM, and DSP usage as reported by Vivado's post-route Utilization Report. We will estimate
-FPGA power and energy using post-route SAIF activity captured during post-route simulation and Vivado's
-Power Analysis Report. The SAIF capture windows will use the same measurement windows in latency
-measurement.\par
+FPGA power and energy using SAIF activity captured during post-synthesis functional simulation and
+Vivado's Power Analysis Report for the corresponding synthesized design. At the common 20~MHz
+clock, we will capture one execution per architecture for each layer and hardware combination in
+Table~\ref{tab:saif-cases}. For each model, we will capture one inference per architecture on the
+reference configuration at 20~MHz, using the same fixed test image for both architectures. This
+gives 24 layer captures and four model captures. The SAIF capture windows will use the same start
+and end points as the corresponding latency measurements.\par
 \end{samepage}
 
+\begin{table}[H]
+    \centering
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{|c|c|c|c|C{1.60in}|}
+        \hline
+        \textbf{PE array} & \textbf{SRAM (KiB)} & \textbf{Input size} & \textbf{Kernel size} &
+        \textbf{Input \(\to\) output channels} \\\hline
+        10~×~10 & 15 & 8~×~8 and 32~×~32 & 3~×~3 & \(3\to3\) \\\hline
+        10~×~10 & 15 & 32~×~32 & 3~×~3 &
+        \(3\to10\), \(3\to11\),\newline \(10\to10\), \(11\to10\) \\\hline
+        10~×~10 & 15 & 32~×~32 & 1~×~1 and 7~×~7 & \(10\to10\) \\\hline
+        10~×~10 & 7.5 and 30 & 32~×~32 & 7~×~7 & \(10\to10\) \\\hline
+        8~×~16 and 16~×~8 & 15 & 32~×~32 & 3~×~3 & \(3\to3\) \\\hline
+    \end{tabular}
+    \caption{Layer and hardware combinations selected for SAIF capture}
+    \label{tab:saif-cases}
+\end{table}
+
+In order of the rows in Table~\ref{tab:saif-cases}, these cases test the effects of input spatial
+size, crossing PE column and row boundaries, kernel size, SRAM capacity, and array shape at
+equal PE count.
+
+\begin{samepage}
 Lastly, in the paired comparison of every case, we will show the raw values, which mapping leads
-or ties in each metric, and the percentage change relative to NCHW. The formula describing
+or ties in each metric measured for that case, and the percentage change relative to NCHW. The
+formula describing
 percentage change is shown in Equation~\eqref{eq:percentage-change}.
 \begin{equation}
   \text{Percentage change (\%)} = 100 \times
   \frac{\text{NHWC value} - \text{NCHW value}}{\text{NCHW value}}.
   \label{eq:percentage-change}
 \end{equation}
+\end{samepage}
 
 A positive percentage change means the NHWC value is higher. If the NCHW value is zero, we will
 report the absolute difference in the metric's original units.
