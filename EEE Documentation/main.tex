@@ -206,7 +206,7 @@ However, they showed that the large crossbar interconnect design scales poorly b
     \label{fig:nhwczhou}
 \end{figure}
 
-Although Zhou et al. established the microarchitectural basis for both implicit im2col approaches, their work primarily aimed to validate the crossbar-free NHWC algorithm rather than conduct a comprehensive comparison between NHWC and NCHW across diverse layer shapes, kernel sizes, and strides. Furthermore, their evaluation targeted large ASIC systolic arrays and GPU Tensor Cores, and did not examine the trade-offs in terms of Block Random Access Memory (BRAM) banking, routing overhead, and hardware resource utilization.
+Although Zhou et al. established the microarchitectural basis for both implicit im2col approaches, their work primarily aimed to validate the crossbar-free NHWC algorithm rather than conduct a comprehensive comparison between NHWC and NCHW across diverse layer shapes and kernel sizes. Furthermore, their evaluation targeted large ASIC systolic arrays and GPU Tensor Cores, and did not examine the trade-offs in terms of Block Random Access Memory (BRAM) banking, routing overhead, and hardware resource utilization.
 
 FEATHER  \cite{tong2024feather} is a reconfigurable neural network accelerator implemented on a Xilinx ZCU104 FPGA that dynamically switches between NHWC, NCHW and other tiled tensor data layouts at layer granularity. To avoid on-chip memory bank conflicts when transitioning between layers with different data layouts, FEATHER uses its spatial processing engine with a multi-stage butterfly reduction network that reorders output activations into the subsequent layer’s expected layout as input activations. During execution, the compute utilization and effective memory bandwidth considering bank conflicts are obtained to benchmark FEATHER against full-system accelerators such as Xilinx DPU, Gemmini, and Edge TPU, rather than isolating the direct impact of the data layouts such as NHWC and NCHW on the throughput and resource efficiency.
 
@@ -1046,7 +1046,9 @@ Since the NCHW iplementation's central scheduler bank-service and address-planni
 \section{Execution Cycle Counts}
 \label{section:sec05_03}
 
-To show architectural trade-offs across varying layer topologies, cycle counts were obtained across individual execution phases—planning, input loads, kernel and bias loads, core execution, and output writes—for each layer of the MNIST CNN benchmark.
+To show architectural trade-offs across varying layer topologies, cycle counts were obtained across individual execution phases—planning, input loads, kernel and bias loads, core execution, output writes, and inter-job transitions—for each layer of the MNIST CNN benchmark.
+
+Prior to per-layer execution, both accelerators incur an identical 119-cycle descriptor fetch-and-launch overhead, consisting of four 27-word layer-descriptor reads, 108 words total, from external memory alongside program startup and launch handshakes. Across all simulations, external memory accesses including descriptor reads, input loads, kernel and bias loads, and output writes are modeled using a fixed-latency, SRAM-style memory rather than a physical DDR3 controller. Consequently, external transfer phases remain identical between both architectures while architectural differences isolate to internal planning and core execution. On physical hardware, however, DDR3 burst latencies and bus contention will stretch external load and write phases and may alter relative layer rankings. Additionally, each scheduled core job incurs a single-cycle inter-job transition phase, which is accounted for in the reported layer totals.
 
 As shown in Table~\ref{tab:cycles_conv16}, NCHW achieves a substantial execution-cycle advantage in Conv16, whereas NHWC requires 85.54\% more total layer cycles relative to NCHW, mostly because of the core execution cycles increasing from 7,216 to 45,408 cycles. Because Conv16 processes a large $1\times28\times28$ input feature map with only a single input channel and NHWC assigns one input channel per PE row, nine of NHWC's ten PE rows remain idle during every tap. In contrast, NCHW unrolls spatial sliding-window elements across all ten PE rows simultaneously, amortizing its 417-cycle planning overhead.
 
@@ -1068,7 +1070,7 @@ As shown in Table~\ref{tab:cycles_conv16}, NCHW achieves a substantial execution
 \label{tab:cycles_conv16}
 \end{table}
 
-In Conv8, shown in Table~\ref{tab:cycles_conv8}, the performance gap narrows considerably, with NCHW retaining a slight 0.86\% advantage. Since the 16 input channels exceed the ten-row systolic array height, both architectures achieve high PE row utilization and overall layer latency is dominated by external kernel transfers. Within the compute and scheduling phases, NCHW's 488-cycle savings in core execution slightly outweigh its 161-cycle planning overhead.
+In Conv8, shown in Table~\ref{tab:cycles_conv8}, the performance gap narrows considerably, with NHWC requiring only 0.87\% more total layer cycles relative to NCHW under the fixed-latency memory model. Since the 16 input channels exceed the ten-row systolic array height, both architectures achieve high PE row utilization, while identical external memory transfers account for 32,928 cycles in both designs. Within the internal compute and scheduling phases, NHWC incurs 488 additional core execution cycles relative to NCHW, which slightly outweighs NCHW's 161-cycle planning overhead.
 
 \begin{table}[H]
 \centering
@@ -1128,11 +1130,10 @@ A similar trend as Dense32 can be seen in Dense10, as seen in Table~\ref{tab:cyc
 \label{tab:cycles_dense10}
 \end{table}
 
-Across the entire network, shown in Figure~\ref{fig:cyclecount}, NCHW uses 96,288 cycles, which is 36,184 cycles or 27.31\% fewer cycles than NHWC (132,472). Both include 119 fetch-and-launch cycles across 108 layer-descriptor reads from external memory. Ultimately, NCHW's 38,192-cycle core execution savings on the spatial Conv16 layer outweigh NHWC's combined 1,918-cycle advantage on the dense layers and NCHW's higher planning overhead.
-
+Across the entire network, shown in Figure~\ref{fig:cyclecount}, NHWC requires 36,184 additional cycles or 37.58\% more total cycles relative to NCHW implementation under the fixed-latency memory model. Ultimately, NCHW's 38,192-cycle core execution savings on the spatial Conv16 layer outweigh NHWC's combined 1,918-cycle total advantage across the dense layers as well as NCHW's higher planning overhead.
 \begin{figure} [H]
     \centering
-    \includegraphics[scale=0.6]{figures/results/cyclecount.png}
+    \includegraphics[scale=0.7]{figures/results/cyclecount.png}
     \caption{MNIST CNN execution cycles by layer}
     \label{fig:cyclecount}
 \end{figure}
