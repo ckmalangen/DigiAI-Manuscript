@@ -336,7 +336,7 @@ The study is limited to NCHW and NHWC mappings using implicit im2col and weight-
 
 Additionally, the two architectures may differ in their internal control logic and implementation complexity beyond their respective tensor mappings. For instance, the NCHW architecture employs a crossbar, two activation buffer slots, and a bank scheduler, whereas the NHWC architecture uses per-row counters. Consequently, differences in estimated maximum operating frequency may reflect not only the effects of tensor mapping but also the architectural structures, implementation decisions, and degree of timing optimization applied to each design. Therefore, the results should be interpreted as a comparison of the two implemented mapping architectures rather than an isolated comparison of NCHW and NHWC tensor layouts. To limit the effect of these implementation differences, performance comparisons will primarily use a common operating frequency, provided that both architectures can operate reliably at this frequency. Measurements at each architecture's estimated maximum frequency will be reported separately to characterize their respective timing capabilities.
 
-For practical CNN evaluation, FPGA inference will use test images for each model, while model accuracy will be assessed using the complete test datasets in software. FPGA power and energy will be estimated at the common 20~MHz clock and at each build's estimated maximum frequency using post-route SAIF activity and Vivado's Power Analysis Report for the corresponding routed design. Thus, the findings may not directly generalize to other FPGA devices, ASICs, or commercial CNN accelerators.
+For practical CNN evaluation, FPGA inference will use test images for each model, while model accuracy will be assessed using the complete test datasets in software. FPGA power and energy will be estimated at the common 20~MHz clock and at each build's estimated maximum frequency using post-route SAIF activity and Vivado's Power Analysis Report for the corresponding routed design. However, power and energy consumption will not be measured directly on the physical FPGA board, as the evaluation will rely solely on Vivado's power estimates.
 
 \cleardoublepage{}
 
@@ -724,7 +724,7 @@ on-chip memory. These settings match the preliminary MNIST evaluation and are th
 among the square array sizes and SRAM capacities in the combined sweep. Training and calibration
 of the networks will be done via Keras on Python.
 
-\subsection{Training Details}
+\subsection{Networks and Details}
 \label{section:networkdetails}
 
 Table~\ref{tab:mnist-network} summarizes the MNIST network. This is based on a University of Florida
