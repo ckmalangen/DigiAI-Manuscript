@@ -231,7 +231,7 @@ Overall, these FPGA-based studies demonstrate that data layout influences memory
 
 Several studies have investigated the performance differences between NCHW and NHWC data layouts in CPUs and GPUs. Their findings indicate that layout efficiency depends on the convolution algorithm, hardware architecture, and dimensions of the input feature maps and filters. However, their results may not directly translate to FPGA-based accelerators because CPUs and GPUs have different memory hierarchies, processing structures, and resource constraints.
 
-De Prado et al. \cite{deprado2020automated} evaluated CNN optimization techniques across ARM Cortex-A processors, including different tensor layouts. Using SqueezeNet, they found that NCHW performed slightly better in initial layers with fewer input channels, while NHWC generally performed better for 3 × 3 and 1 × 1 convolutions, reducing overall network latency by 8\%. They also noted that layout conversion could introduce additional overhead, particularly in the first convolutional layer. These findings demonstrate that the benefits of a data layout depend on layer dimensions and transformation costs. Although, the study focuses on CPU-based execution and does not examine how the layouts affect the organization and utilization of on-chip SRAM in FPGA accelerators.
+De Prado et al. \cite{deprado2020automated} evaluated CNN optimization techniques across ARM Cortex-A processors, including different tensor layouts. Using SqueezeNet, they found that NCHW performed slightly better in initial layers with fewer input channels, while NHWC generally performed better for 3 × 3 and 1 × 1 convolutions, reducing overall network latency by 8\%. They also noted that layout conversion could introduce additional overhead, particularly in the first convolutional layer. These findings demonstrate that the benefits of a data layout depend on layer dimensions and transformation costs. However, the study focuses on CPU-based execution and does not examine how the layouts affect the organization and utilization of on-chip SRAM in FPGA accelerators.
 
 Dolz et al. \cite{dolz2023efficient} compared NCHW and NHWC implementations of Winograd and lowering-based convolutions across Intel Xeon, ARM Cortex-A57, and Fujitsu A64FX processors. Their results showed that performance varied across architectures and convolution configurations. NCHW was generally more competitive on Intel and Fujitsu processors, while the differences between layouts were smaller on ARM. The study also demonstrated the competitiveness of Winograd-based convolution against lowering-based GEMM implementations. Despite that, its evaluation is centered on multi-core CPU and SIMD execution, where data access and computation are governed by processor-specific vectorization mechanisms. It therefore does not address the effects of tensor layout on the memory access patterns and processing element utilization of FPGA systolic arrays.
 
@@ -239,7 +239,20 @@ Fu et al. \cite{fu2024high} investigated the effects of tensor layouts on direct
 
 For GPU-based convolution, Wei et al. \cite{https://doi.org/10.1002/cpe.70835} explored specialized memory arrangements and optimizations for Winograd non-fused convolution. The study introduced a tile-united channel-height-width (CNHW) layout alongside techniques such as warp specialization and double-buffered prefetching. Evaluated on two NVIDIA GPU platforms, the implementation achieved speedups of 1.64× and 1.28× over the corresponding cuDNN implementations. Although it does not directly compare NCHW and NHWC, the study illustrates how specialized tensor layouts and memory-access optimizations can improve GPU convolution performance. However, its focus on GPU-specific execution optimizations does not address the architectural trade-offs involved in implementing different data layouts on resource-constrained FPGAs.
 
-The reviewed CPU and GPU studies establish that the relative performance of NCHW and NHWC depends on the target architecture, convolution algorithm, and layer dimensions. However, their findings are primarily based on software execution and processor-specific memory optimizations. They do not account for the constraints of FPGA implementations, particularly the limited on-chip SRAM capacity, memory partitioning, and data movement required to feed a systolic array. HopScotch~\cite{lee2025hopscotch} selects layouts per layer on an NPU, and FEATHER~\cite{tong2024feather} supports switching layouts between layers on an FPGA. Furthermore, the existing FPGA studies do not provide a controlled comparison of NCHW and NHWC mappings using the same systolic array dataflow and hardware configurations.
+The reviewed CPU and GPU studies establish that the relative 
+performance of NCHW and NHWC depends on the target architecture, 
+convolution algorithm, and layer dimensions. Their findings 
+demonstrate that neither layout consistently outperforms the 
+other across all convolution configurations. However, these 
+studies primarily focus on software execution and 
+processor-specific memory optimizations. They do not account 
+for the hardware constraints of FPGA implementations, 
+particularly the limited on-chip SRAM capacity, memory 
+partitioning, and data movement required to feed a systolic 
+array. Consequently, their findings cannot directly establish 
+the performance trade-offs between NCHW and NHWC in 
+resource-constrained FPGA-based CNN accelerators.
+
 
 \begin{samepage}
 To address these limitations, this project implements and compares two FPGA-based CNN inference accelerator architectures using NCHW and NHWC implicit im2col mappings with a weight-stationary systolic array on the Nexys Video FPGA. Both architectures use identical external DDR tensor ordering, data types, and processing configurations to ensure a consistent basis for comparison. By evaluating both mappings across different CNN layer dimensions, systolic array sizes, and SRAM capacities, the project aims to determine how data layout affects execution performance, memory utilization, and FPGA resource requirements.\par
